@@ -68,8 +68,7 @@ import AdminHorarios from './components/admin/AdminHorarios'
 import { leerHorariosEntrenamientoAdminRemotos } from './horariosAdminSupabase'
 import { guardarHorariosEntrenamientoAdminRemoto } from './horariosAdminSupabaseGuardado'
 import { crearBloqueoAccion } from './accionUnica'
-import type { TicketSorteo } from './sorteoDemo'
-import { leerUltimoResultadoRemoto, leerUltimoSorteoRemoto, type ResumenSorteo } from './sorteoSupabase'
+import { leerSorteoActualRemoto, type ResultadoSorteoRemoto } from './sorteoSupabase'
 
 type EstadoConexion = 'sincronizando' | 'demo' | 'error' | 'sincronizado'
 
@@ -113,8 +112,7 @@ export default function AdminApp() {
   const [cargandoAuth, setCargandoAuth] = useState(supabaseConfigurado)
   const [authError, setAuthError] = useState('')
   const [reservas, setReservas] = useState<Reserva[]>(() => supabaseConfigurado ? [] : leerReservas())
-  const [ultimoSorteo, setUltimoSorteo] = useState<ResumenSorteo | null>(null)
-  const [ultimoGanador, setUltimoGanador] = useState<TicketSorteo | null>(null)
+  const [estadoSorteo, setEstadoSorteo] = useState<ResultadoSorteoRemoto | null>(null)
   const [errorSorteo, setErrorSorteo] = useState('')
   const [errorDatosSorteo, setErrorDatosSorteo] = useState('')
   const [comprobantesAdmin, setComprobantesAdmin] = useState<ComprobanteAdmin[]>([])
@@ -246,23 +244,19 @@ export default function AdminApp() {
         errorCargaAuxiliar = 'No pudimos cargar los comprobantes. Revisa la conexión.'
       }
 
-      let sorteoActual: ResumenSorteo | null = null
-      let ganadorActual: TicketSorteo | null = null
+      let sorteoActual: ResultadoSorteoRemoto | null = null
       let errorSorteoActual = ''
       if (supabaseConfigurado) {
         try {
-          const [sorteoLeido, ganadorLeido] = await Promise.all([leerUltimoSorteoRemoto(), leerUltimoResultadoRemoto()])
-          sorteoActual = sorteoLeido
-          ganadorActual = ganadorLeido
+          sorteoActual = await leerSorteoActualRemoto()
         } catch {
-          errorSorteoActual = 'No se pudo consultar el historial de sorteos. Ejecuta primero supabase/fix-sorteos-reales.sql.'
+          errorSorteoActual = 'No se pudo consultar el historial de sorteos. Ejecuta primero supabase/fix-sorteos-cinco-pavos.sql.'
         }
       }
 
       if (montado) {
         setReservas(actuales)
-        setUltimoSorteo(sorteoActual)
-        setUltimoGanador(ganadorActual)
+        setEstadoSorteo(sorteoActual)
         setErrorDatosSorteo('')
         setErrorSorteo(errorSorteoActual)
         if (comprobantesActuales) {
@@ -701,12 +695,8 @@ export default function AdminApp() {
       <AdminSorteosVista
         onVolver={irAPanelGeneral}
         reservas={reservas}
-        ultimoSorteo={ultimoSorteo}
-        ultimoGanador={ultimoGanador}
-        onSorteoEjecutado={(resultado) => {
-          setUltimoSorteo(resultado.sorteo)
-          setUltimoGanador(resultado.ganador)
-        }}
+        estadoSorteo={estadoSorteo}
+        onSorteoEjecutado={setEstadoSorteo}
         supabaseConfigurado={supabaseConfigurado}
         cargandoDatos={cargando || !listaCargada}
         errorDatos={errorDatosSorteo || errorSorteo}

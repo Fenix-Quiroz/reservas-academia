@@ -22,4 +22,26 @@ assert.match(sql, /created_at > v_desde/i)
 assert.match(sql, /created_at <= v_hasta/i)
 assert.match(sql, /grant execute on function public\.ejecutar_sorteo\(\) to authenticated/i)
 
+const cincoPavos = fs.readFileSync(new URL('../supabase/fix-sorteos-cinco-pavos.sql', import.meta.url), 'utf8')
+
+assert.match(cincoPavos, /drop constraint if exists sorteo_resultados_sorteo_id_key/i)
+assert.match(cincoPavos, /on public\.sorteo_resultados \(sorteo_id, ronda\)/i)
+assert.match(cincoPavos, /on public\.sorteo_resultados \(sorteo_id, cliente_key\)/i)
+assert.match(cincoPavos, /where estado = 'preparando'/i)
+assert.match(cincoPavos, /v_premios constant integer := 5/i)
+assert.match(cincoPavos, /resultado\.cliente_key = ticket\.cliente_key/i)
+assert.match(cincoPavos, /if v_ronda = v_premios or v_total = v_ticket\.total_tickets_cliente then/i)
+assert.match(cincoPavos, /'ganadores', v_ganadores/i)
+assert.match(cincoPavos, /pg_advisory_xact_lock/i)
+assert.match(cincoPavos, /4294967296/i)
+assert.match(cincoPavos, /auth\.jwt\(\).*app_metadata.*role/i)
+assert.match(cincoPavos, /grant execute on function public\.ejecutar_sorteo\(\) to authenticated/i)
+
+const corte8pm = fs.readFileSync(new URL('../supabase/fix-sorteos-corte-8pm.sql', import.meta.url), 'utf8')
+
+assert.match(corte8pm, /v_corte constant timestamptz := timestamptz '2026-12-22 20:00:00 America\/Lima'/i)
+assert.match(corte8pm, /\(reserva\.fecha \+ \(reserva\.inicio \+ reserva\.horas\)::float8 \* interval '1 hour'\) at time zone 'America\/Lima' <= v_corte/i)
+assert.match(corte8pm, /v_premios constant integer := 5/i)
+assert.match(corte8pm, /grant execute on function public\.ejecutar_sorteo\(\) to authenticated/i)
+
 console.log('✔ sorteosSql.check.ts OK')

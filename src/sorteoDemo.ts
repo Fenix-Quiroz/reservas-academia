@@ -23,18 +23,14 @@ export function crearParticipantesDemo(
   clientes: readonly ClienteFrecuente[],
 ): ParticipanteSorteo[] {
   const totalTickets = clientes.reduce((total, cliente) => total + Math.max(0, cliente.reservasMes), 0)
-  let probabilidadAcumulada = 0
 
-  return clientes.map((cliente, index) => {
+  return clientes.map((cliente) => {
     const tickets = Math.max(0, cliente.reservasMes)
-    const probabilidad = index === clientes.length - 1
-      ? Math.max(0, Math.round((100 - probabilidadAcumulada) * 10) / 10)
-      : totalTickets > 0
-        ? Math.round((tickets / totalTickets) * 1000) / 10
-        : 0
-
-    probabilidadAcumulada += probabilidad
-    return { cliente, tickets, probabilidad }
+    return {
+      cliente,
+      tickets,
+      probabilidad: totalTickets > 0 ? (tickets / totalTickets) * 100 : 0,
+    }
   })
 }
 

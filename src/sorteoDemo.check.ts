@@ -11,6 +11,13 @@ assert.equal(tickets[0]?.numeroGlobal, 1)
 assert.equal(tickets.at(-1)?.numeroGlobal, tickets.length)
 assert.ok(Math.abs(participantes.reduce((total, participante) => total + participante.probabilidad, 0) - 100) < 0.001)
 
+const tresParticipantes = crearParticipantesDemo([
+  { ...datosDemo[0], id: 'uno', nombre: 'Uno', reservasMes: 1 },
+  { ...datosDemo[0], id: 'dos', nombre: 'Dos', reservasMes: 1 },
+  { ...datosDemo[0], id: 'tres', nombre: 'Tres', reservasMes: 1 },
+])
+assert.equal(new Set(tresParticipantes.map((participante) => participante.probabilidad)).size, 1)
+
 const ventana = ventanaSlot(tickets, 0)
 assert.equal(ventana.length, 5)
 assert.equal(ventana[2]?.numeroGlobal, 1)

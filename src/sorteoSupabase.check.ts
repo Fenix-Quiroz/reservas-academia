@@ -23,7 +23,7 @@ const resultado = normalizarResultadoSorteo({
     nombre: 'Ana Rojas',
     celular: '931283181',
   }],
-  ganador: {
+  ganadores: [{
     id: 'ticket-1',
     reservaId: 'reserva-1',
     numeroGlobal: 1,
@@ -32,16 +32,18 @@ const resultado = normalizarResultadoSorteo({
     totalTickets: 1,
     nombre: 'Ana Rojas',
     celular: '931283181',
-  },
+  }],
 })
 
 assert.equal(resultado.sorteo.id, 'sorteo-1')
 assert.equal(resultado.tickets[0]?.id, 'ticket-1')
-assert.equal(resultado.ganador.nombre, 'Ana Rojas')
+assert.equal(resultado.ganadores[0]?.nombre, 'Ana Rojas')
+assert.throws(() => normalizarResultadoSorteo({ sorteo: {}, tickets: [], ganadores: [] }), /sorteo-ganadores-invalidos/)
 
 const source = fs.readFileSync(new URL('./sorteoSupabase.ts', import.meta.url), 'utf8')
 assert.match(source, /\.from\('sorteos'\)/)
-assert.match(source, /leerUltimoResultadoRemoto/)
+assert.match(source, /leerSorteoActualRemoto/)
+assert.match(source, /PREMIOS_SORTEO = 5/)
 assert.match(source, /\.rpc\('ejecutar_sorteo'\)/)
 
 const supabaseDataSource = fs.readFileSync(new URL('./supabaseData.ts', import.meta.url), 'utf8')

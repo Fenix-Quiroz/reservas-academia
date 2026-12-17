@@ -9,6 +9,15 @@ export interface PreparacionSorteoReal {
   reservasElegibles: Reserva[]
 }
 
+// Solo cuentan los partidos que terminan hasta las 8:00 p. m. del 22 de diciembre
+// (hora de Lima, sin horario de verano). Debe coincidir con fix-sorteos-corte-8pm.sql.
+export const CORTE_SORTEO = '2026-12-22T20:00:00-05:00'
+const CORTE_SORTEO_MS = Date.parse(CORTE_SORTEO)
+
+function finDeReservaMs(reserva: Reserva): number {
+  return Date.parse(`${reserva.fecha}T00:00:00-05:00`) + (reserva.inicio + reserva.horas) * 3_600_000
+}
+
 function tiempoDeCreacion(reserva: Reserva): number | null {
   if (!reserva.createdAt) return null
   const tiempo = Date.parse(reserva.createdAt)
@@ -26,7 +35,7 @@ export function filtrarReservasSorteo(
 
   return reservas
     .filter((reserva) => {
-      if (!esTicket(reserva)) return false
+      if (!esTicket(reserva) || !(finDeReservaMs(reserva) <= CORTE_SORTEO_MS)) return false
       const creadoMs = tiempoDeCreacion(reserva)
       if (creadoMs === null) return false
       return (desdeMs === null || creadoMs > desdeMs) && creadoMs <= hastaMs
@@ -68,17 +77,11 @@ function agregarProbabilidades(
   participantesBase: Array<Omit<ParticipanteSorteo, 'probabilidad'>>,
 ): ParticipanteSorteo[] {
   const totalTickets = participantesBase.reduce((total, participante) => total + participante.tickets, 0)
-  let probabilidadAcumulada = 0
 
-  return participantesBase.map((participante, index) => {
-    const probabilidad = index === participantesBase.length - 1
-      ? Math.max(0, Math.round((100 - probabilidadAcumulada) * 10) / 10)
-      : totalTickets > 0
-        ? Math.round((participante.tickets / totalTickets) * 1000) / 10
-        : 0
-    probabilidadAcumulada += probabilidad
-    return { ...participante, probabilidad }
-  }).sort(ordenarParticipantes)
+  return participantesBase.map((participante) => ({
+    ...participante,
+    probabilidad: totalTickets > 0 ? (participante.tickets / totalTickets) * 100 : 0,
+  })).sort(ordenarParticipantes)
 }
 
 export function prepararSorteoReal(

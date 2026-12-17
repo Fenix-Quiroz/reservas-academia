@@ -10557,6 +10557,42 @@ button:disabled {
   transform: translateY(-1px);
 }
 
+.sorteo-winner-list {
+  display: grid;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sorteo-winner-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--color-ink-50);
+  font-size: 0.82rem;
+}
+
+.sorteo-winner-list-pavo {
+  min-width: 3.4em;
+  color: var(--color-gold-400);
+  font-weight: 900;
+}
+
+.sorteo-winner-list-nombre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sorteo-winner-list a {
+  display: inline-flex;
+  color: #25d366;
+}
+
 .sorteo-data-section {
   overflow: hidden;
 }

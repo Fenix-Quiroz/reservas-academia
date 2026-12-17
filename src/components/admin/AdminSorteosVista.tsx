@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Eye,
   Gift,
   HelpCircle,
   MessageCircle,
@@ -28,7 +29,7 @@ import {
   type TicketSorteo,
 } from '../../sorteoDemo'
 import { crearParticipantesDesdeTickets, prepararSorteoReal } from '../../sorteoReal'
-import { ejecutarSorteoRemoto, type ResumenSorteo, type ResultadoSorteoRemoto } from '../../sorteoSupabase'
+import { PREMIOS_SORTEO, ejecutarSorteoRemoto, type ResultadoSorteoRemoto } from '../../sorteoSupabase'
 import {
   INICIO_DESACELERACION_GIRO_DEMO_MS,
   INTERVALO_GIRO_RAPIDO_DEMO_MS,
@@ -41,8 +42,7 @@ import {
 export interface AdminSorteosVistaProps {
   onVolver: () => void
   reservas: readonly Reserva[]
-  ultimoSorteo: ResumenSorteo | null
-  ultimoGanador: TicketSorteo | null
+  estadoSorteo: ResultadoSorteoRemoto | null
   onSorteoEjecutado: (resultado: ResultadoSorteoRemoto) => void
   supabaseConfigurado: boolean
   cargandoDatos: boolean
@@ -97,25 +97,20 @@ function formatearPorcentaje(valor: number): string {
   return `${valor.toFixed(1)}%`
 }
 
-function formatearCorteSorteo(hasta: string | null | undefined): string {
-  if (!hasta) return 'Al girar'
-  const fecha = new Date(hasta)
-  if (Number.isNaN(fecha.getTime())) return 'Al girar'
-  return new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long' }).format(fecha)
+function enlaceWhatsApp(ticket: TicketSorteo): string {
+  const mensaje = `¡Hola ${ticket.nombre.split(' ')[0]}! 🎉 Ganaste un pavo de 8 kg en el sorteo navideño del Polideportivo El Jaguar con el Ticket #${ticket.numeroGlobal}.`
+  return `https://wa.me/51${ticket.celular}?text=${encodeURIComponent(mensaje)}`
 }
 
 type PosicionTicketSlot = 'anterior-2' | 'anterior' | 'actual' | 'siguiente' | 'siguiente-2'
 
 const POSICIONES_TICKET_SLOT: PosicionTicketSlot[] = ['anterior-2', 'anterior', 'actual', 'siguiente', 'siguiente-2']
 
-function TicketSlot({ ticket, posicion, ganador, nombreVisible }: {
+function TicketSlot({ ticket, posicion, ganador }: {
   ticket: TicketSorteo
   posicion: PosicionTicketSlot
   ganador: boolean
-  nombreVisible?: string
 }) {
-  const nombreMostrado = nombreVisible ?? ticket.nombre
-
   return (
     <article className={`sorteo-slot-ticket sorteo-slot-ticket-${posicion} ${ganador ? 'sorteo-slot-ticket-ganador' : ''}`}>
       <div className="sorteo-slot-ticket-topline">
@@ -128,7 +123,7 @@ function TicketSlot({ ticket, posicion, ganador, nombreVisible }: {
         </span>
       </div>
       <strong className="sorteo-slot-ticket-number">#{ticket.numeroGlobal}</strong>
-      <span className="sorteo-slot-ticket-name">{nombreMostrado}</span>
+      <span className="sorteo-slot-ticket-name">{ticket.nombre}</span>
       <span className="sorteo-slot-ticket-phone">{ticket.celular}</span>
     </article>
   )
@@ -137,8 +132,7 @@ function TicketSlot({ ticket, posicion, ganador, nombreVisible }: {
 export default function AdminSorteosVista({
   onVolver,
   reservas,
-  ultimoSorteo,
-  ultimoGanador,
+  estadoSorteo,
   onSorteoEjecutado,
   supabaseConfigurado,
   cargandoDatos,
@@ -146,71 +140,100 @@ export default function AdminSorteosVista({
 }: AdminSorteosVistaProps) {
   const [girando, setGirando] = useState(false)
   const [ganador, setGanador] = useState<TicketSorteo | null>(null)
-  const [resultadoRemoto, setResultadoRemoto] = useState<ResultadoSorteoRemoto | null>(null)
+  const [ticketsGiro, setTicketsGiro] = useState<TicketSorteo[] | null>(null)
+  const [ganadoresDemo, setGanadoresDemo] = useState<TicketSorteo[]>([])
+  const [idGanadorOculto, setIdGanadorOculto] = useState<string | null>(null)
+  const [giroEsPrueba, setGiroEsPrueba] = useState(false)
   const [errorSorteo, setErrorSorteo] = useState('')
   const [indiceVisible, setIndiceVisible] = useState(0)
   const [copiado, setCopiado] = useState(false)
   const [sonidoHabilitado, setSonidoHabilitado] = useState(true)
   const [tabActual, setTabActual] = useState<'sorteo' | 'historial'>('sorteo')
   const temporizadorPasoGiroRef = useRef<number | null>(null)
+  // Resultado ya guardado en Supabase que se entrega al padre cuando termina la animación.
+  const resultadoPendienteRef = useRef<ResultadoSorteoRemoto | null>(null)
 
-  const hastaVista = useMemo(() => new Date().toISOString(), [reservas, ultimoSorteo?.id])
+  const sorteoEnCurso = supabaseConfigurado && estadoSorteo?.sorteo.estado === 'preparando' ? estadoSorteo : null
+  const campanaCerrada = supabaseConfigurado && estadoSorteo?.sorteo.estado === 'ejecutado'
+  const desdeVistaPrevia = campanaCerrada ? estadoSorteo?.sorteo.hasta : null
+  const hastaVista = useMemo(() => new Date().toISOString(), [reservas, estadoSorteo?.sorteo.id])
   const preparacionReal = useMemo(
-    () => prepararSorteoReal(reservas, ultimoSorteo?.hasta, hastaVista),
-    [reservas, hastaVista, ultimoSorteo?.hasta],
+    () => prepararSorteoReal(reservas, desdeVistaPrevia, hastaVista),
+    [reservas, hastaVista, desdeVistaPrevia],
   )
-  const participantesDemo = useMemo(() => crearParticipantesDemo(DATOS_SORTEO_DEMO), [])
-  const ticketsDemo = useMemo(() => crearTicketsDemo(participantesDemo), [participantesDemo])
-  const participantesRemotos = useMemo(
-    () => resultadoRemoto ? crearParticipantesDesdeTickets(resultadoRemoto.tickets) : null,
-    [resultadoRemoto],
+  const ticketsDemo = useMemo(() => crearTicketsDemo(crearParticipantesDemo(DATOS_SORTEO_DEMO)), [])
+  const ganadoresGuardados = supabaseConfigurado ? estadoSorteo?.ganadores ?? [] : ganadoresDemo
+  // Mientras gira, el ganador recién sorteado no se muestra aunque el padre ya lo haya recargado.
+  const ganadores = idGanadorOculto ? ganadoresGuardados.filter((item) => item.id !== idGanadorOculto) : ganadoresGuardados
+  const clientesConPremio = useMemo(
+    () => new Set((campanaCerrada ? [] : ganadores).map((item) => item.clienteId)),
+    [campanaCerrada, ganadores],
   )
-  const participantes = participantesRemotos ?? (supabaseConfigurado ? preparacionReal.participantes : participantesDemo)
-  const tickets = resultadoRemoto?.tickets ?? (supabaseConfigurado ? preparacionReal.tickets : ticketsDemo)
-  const ticketsSlot = useMemo(() => ventanaSlot(tickets, indiceVisible), [tickets, indiceVisible])
-  const totalTickets = tickets.length
+  const ticketsCampana = sorteoEnCurso?.tickets ?? (supabaseConfigurado ? preparacionReal.tickets : ticketsDemo)
+  const ticketsEnJuego = useMemo(
+    () => ticketsCampana.filter((ticket) => !clientesConPremio.has(ticket.clienteId)),
+    [ticketsCampana, clientesConPremio],
+  )
+  const participantes = useMemo(() => {
+    if (sorteoEnCurso) return crearParticipantesDesdeTickets(ticketsEnJuego)
+    if (supabaseConfigurado) return preparacionReal.participantes
+    return crearParticipantesDemo(DATOS_SORTEO_DEMO.filter((cliente) => !clientesConPremio.has(cliente.id)))
+  }, [sorteoEnCurso, ticketsEnJuego, supabaseConfigurado, preparacionReal, clientesConPremio])
+  const ticketsVisibles = ticketsGiro ?? ticketsEnJuego
+  const ticketsSlot = useMemo(() => ventanaSlot(ticketsVisibles, indiceVisible), [ticketsVisibles, indiceVisible])
+  const totalTickets = ticketsEnJuego.length
   const totalParticipantes = participantes.length
   const promedioTickets = totalParticipantes > 0 ? (totalTickets / totalParticipantes).toFixed(1) : '0.0'
-  const ganadorVisible = ganador ?? (!girando && supabaseConfigurado ? ultimoGanador : null)
-  const ganadorHistorico = Boolean(!ganador && ganadorVisible)
-  const clienteGanador = ganadorVisible ? participantes.find((participante) => participante.cliente.id === ganadorVisible.clienteId) : null
-  const textoCorte = supabaseConfigurado ? formatearCorteSorteo(ultimoSorteo?.hasta) : '22 diciembre'
-  const etiquetaCorte = supabaseConfigurado ? (ultimoSorteo ? 'último corte' : 'corte al ejecutar') : 'cierre'
+  const sinMasGiros = campanaCerrada || ganadores.length >= PREMIOS_SORTEO
+  const rondaActual = ganadores.length + 1
+  const puedeGirar = !cargandoDatos && !errorDatos && !girando && ticketsEnJuego.length > 0 && !sinMasGiros
+  const ganadorDePrueba = ganador && giroEsPrueba ? ganador : null
+  const ganadorDestacado = ganadorDePrueba ?? (girando ? null : ganadores.at(-1) ?? null)
+  const recienSorteado = Boolean(ganador && ganadorDestacado && ganador.id === ganadorDestacado.id)
 
   function limpiarTemporizadores(): void {
     if (temporizadorPasoGiroRef.current !== null) window.clearTimeout(temporizadorPasoGiroRef.current)
     temporizadorPasoGiroRef.current = null
   }
 
-  useEffect(() => () => limpiarTemporizadores(), [])
+  useEffect(() => () => {
+    limpiarTemporizadores()
+    // Si el admin sale a mitad de la animación, el resultado guardado igual llega al padre.
+    if (resultadoPendienteRef.current) onSorteoEjecutado(resultadoPendienteRef.current)
+  }, [])
 
-  async function girarSorteo(): Promise<void> {
-    if (cargandoDatos || errorDatos || girando || tickets.length === 0 || (supabaseConfigurado && resultadoRemoto)) return
+  async function girarSorteo(modoPrueba = false): Promise<void> {
+    if (!puedeGirar) return
 
     limpiarTemporizadores()
     setGirando(true)
     setGanador(null)
+    setGiroEsPrueba(modoPrueba)
     setErrorSorteo('')
 
-    let ticketsParaGiro = tickets
+    let ticketsParaGiro = ticketsEnJuego
     let indiceGanador = 0
 
-    if (supabaseConfigurado) {
+    if (supabaseConfigurado && !modoPrueba) {
       try {
         const resultado = await ejecutarSorteoRemoto()
-        ticketsParaGiro = resultado.tickets
-        indiceGanador = ticketsParaGiro.findIndex((ticket) => ticket.id === resultado.ganador.id)
-        if (indiceGanador < 0 || ticketsParaGiro.length === 0) throw new Error('ganador-no-encontrado')
-        setResultadoRemoto(resultado)
-        onSorteoEjecutado(resultado)
+        const nuevoGanador = resultado.ganadores[resultado.ganadores.length - 1]
+        const clientesPrevios = new Set(resultado.ganadores.slice(0, -1).map((item) => item.clienteId))
+        ticketsParaGiro = resultado.tickets.filter((ticket) => !clientesPrevios.has(ticket.clienteId))
+        indiceGanador = ticketsParaGiro.findIndex((ticket) => ticket.id === nuevoGanador?.id)
+        if (!nuevoGanador || indiceGanador < 0) throw new Error('ganador-no-encontrado')
+        resultadoPendienteRef.current = resultado
+        setIdGanadorOculto(nuevoGanador.id)
       } catch {
         setGirando(false)
-        setErrorSorteo('No se pudo ejecutar el sorteo. Verifica que la migración SQL esté aplicada y vuelve a intentarlo.')
+        setErrorSorteo('No se pudo ejecutar el sorteo. Recarga la página para ver si el giro se guardó antes de intentarlo otra vez.')
         return
       }
     } else {
-      indiceGanador = Math.floor(Math.random() * tickets.length)
+      indiceGanador = Math.floor(Math.random() * ticketsParaGiro.length)
     }
+
+    setTicketsGiro(ticketsParaGiro)
 
     const indiceInicial = ((indiceVisible % ticketsParaGiro.length) + ticketsParaGiro.length) % ticketsParaGiro.length
     setIndiceVisible(indiceInicial)
@@ -247,9 +270,17 @@ export default function AdminSorteosVista({
       pasoDesaceleracion += 1
 
       if (pasoDesaceleracion >= rutaGiro.length) {
-        setGanador(ticketsParaGiro[indiceGanador] ?? null)
+        const ticketGanador = ticketsParaGiro[indiceGanador] ?? null
+        setGanador(ticketGanador)
         setGirando(false)
+        setIdGanadorOculto(null)
         temporizadorPasoGiroRef.current = null
+        if (resultadoPendienteRef.current) {
+          onSorteoEjecutado(resultadoPendienteRef.current)
+          resultadoPendienteRef.current = null
+        } else if (!supabaseConfigurado && ticketGanador) {
+          setGanadoresDemo((actuales) => [...actuales, ticketGanador])
+        }
         if (sonidoHabilitado) reproducirSonidoVictoria()
         return
       }
@@ -267,7 +298,10 @@ export default function AdminSorteosVista({
     limpiarTemporizadores()
     setGirando(false)
     setGanador(null)
+    setGiroEsPrueba(false)
+    setTicketsGiro(null)
     setIndiceVisible(0)
+    if (!supabaseConfigurado) setGanadoresDemo([])
   }
 
   async function copiarListaTickets(): Promise<void> {
@@ -293,7 +327,7 @@ export default function AdminSorteosVista({
         </div>
 
         <div className="sorteo-page-header-actions">
-          <span className="sorteo-demo-badge"><span aria-hidden="true" /> {supabaseConfigurado ? 'Datos reales' : 'Modo demo'}</span>
+          <span className="sorteo-demo-badge"><span aria-hidden="true" /> {giroEsPrueba ? 'Prueba · no se guarda' : supabaseConfigurado ? 'Datos reales' : 'Modo demo'}</span>
           <button type="button" className="sorteo-header-button" onClick={onVolver}>
             <ArrowLeft size={17} aria-hidden="true" />
             Volver al panel
@@ -342,9 +376,6 @@ export default function AdminSorteosVista({
                         ticket={ticket}
                         posicion={POSICIONES_TICKET_SLOT[index] ?? 'actual'}
                         ganador={Boolean(ganador && ticket.id === ganador.id && index === 2)}
-                        nombreVisible={ganador && ticket.id === ganador.id
-                          ? participantes.find((participante) => participante.cliente.id === ticket.clienteId)?.cliente.nombre ?? ticket.nombre
-                          : ticket.nombre}
                       />
                     ))}
                   </div>
@@ -353,7 +384,7 @@ export default function AdminSorteosVista({
             </div>
 
             <div className="sorteo-slot-current-caption">
-              <span>{girando ? 'Buscando entre todos los tickets' : ganador ? 'Resultado del sorteo' : 'Ticket bajo el puntero'}</span>
+              <span>{girando ? 'Buscando entre todos los tickets' : ganadorDePrueba ? 'Resultado de prueba' : ganador ? 'Resultado del sorteo' : 'Ticket bajo el puntero'}</span>
               <strong>{ticketCentral ? `Ticket #${ticketCentral.numeroGlobal}` : '—'}</strong>
             </div>
           </div>
@@ -363,46 +394,67 @@ export default function AdminSorteosVista({
               type="button"
               className="sorteo-primary-action"
               onClick={() => void girarSorteo()}
-              disabled={cargandoDatos || Boolean(errorDatos) || girando || tickets.length === 0 || (supabaseConfigurado && Boolean(resultadoRemoto))}
+              disabled={!puedeGirar}
             >
               <Sparkles size={19} aria-hidden="true" />
-              {girando ? 'Girando el sorteo…' : resultadoRemoto ? 'Sorteo guardado' : ganador ? 'Girar de nuevo' : 'Girar sorteo'}
+              {girando ? 'Girando el sorteo…' : sinMasGiros ? 'Sorteo completado' : `Girar pavo ${rondaActual} de ${PREMIOS_SORTEO}`}
             </button>
-            {ganador && !supabaseConfigurado && (
+            {supabaseConfigurado && !sinMasGiros && (
+              <button
+                type="button"
+                className="sorteo-secondary-action"
+                onClick={() => void girarSorteo(true)}
+                disabled={!puedeGirar}
+              >
+                <Eye size={16} aria-hidden="true" />
+                Probar animación · no guarda
+              </button>
+            )}
+            {(ganadorDePrueba || (!supabaseConfigurado && ganadores.length > 0)) && (
               <button type="button" className="sorteo-secondary-action" onClick={reiniciarSorteo} disabled={girando}>
                 <RotateCcw size={16} aria-hidden="true" />
-                Reiniciar
+                {ganadorDePrueba ? 'Reiniciar prueba' : 'Reiniciar demo'}
               </button>
             )}
           </div>
         </article>
 
         <aside className="sorteo-side-column">
-          {ganadorVisible ? (
+          {ganadorDestacado ? (
             <article className="sorteo-winner-card" role="alert">
               <div className="sorteo-winner-card-heading">
                 <span className="sorteo-winner-icon"><Trophy size={21} aria-hidden="true" /></span>
                 <div>
-                  <span>{ganadorHistorico ? 'Último resultado' : 'Resultado del sorteo'}</span>
-                  <strong>{ganadorHistorico ? 'Ganador registrado' : '¡Tenemos ganador!'}</strong>
+                  <span>{ganadorDePrueba ? 'Vista previa' : campanaCerrada ? 'Campaña completada' : `Pavo ${ganadores.length} de ${PREMIOS_SORTEO}`}</span>
+                  <strong>{ganadorDePrueba ? 'Giro de prueba' : recienSorteado ? '¡Tenemos ganador!' : 'Último ganador'}</strong>
                 </div>
               </div>
-              <div className="sorteo-winner-ticket-number">#{ganadorVisible.numeroGlobal}</div>
-              <h3>{ganadorVisible.nombre}</h3>
-              <p>Ganó con su oportunidad {ganadorVisible.ticketIndex} de {ganadorVisible.totalTickets} reservas en la campaña.</p>
+              <div className="sorteo-winner-ticket-number">#{ganadorDestacado.numeroGlobal}</div>
+              <h3>{ganadorDestacado.nombre}</h3>
+              <p>{ganadorDePrueba ? 'Esta simulación no se guardó en Supabase.' : `Ganó con su oportunidad ${ganadorDestacado.ticketIndex} de ${ganadorDestacado.totalTickets} reservas en la campaña.`}</p>
               <div className="sorteo-winner-meta">
-                <span><strong>Celular</strong>{ganadorVisible.celular}</span>
-                <span><strong>Premio</strong>5 pavos</span>
+                <span><strong>Celular</strong>{ganadorDestacado.celular}</span>
+                <span><strong>Premio</strong>1 pavo de 8 kg</span>
               </div>
-              <a
-                className="sorteo-whatsapp-action"
-                href={`https://wa.me/51${ganadorVisible.celular}?text=¡Hola%20${encodeURIComponent(ganadorVisible.nombre.split(' ')[0])}!%20🎉%20Ganaste%20el%20sorteo%20del%20Polideportivo%20El%20Jaguar%20con%20el%20Ticket%20%23${ganadorVisible.numeroGlobal}.`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <MessageCircle size={18} aria-hidden="true" />
-                Notificar por WhatsApp
-              </a>
+              {!ganadorDePrueba && (
+                <a className="sorteo-whatsapp-action" href={enlaceWhatsApp(ganadorDestacado)} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle size={18} aria-hidden="true" />
+                  Notificar por WhatsApp
+                </a>
+              )}
+              {ganadores.length > 0 && (
+                <ol className="sorteo-winner-list" aria-label="Ganadores de la campaña">
+                  {ganadores.map((item, index) => (
+                    <li key={item.id}>
+                      <span className="sorteo-winner-list-pavo">Pavo {index + 1}</span>
+                      <span className="sorteo-winner-list-nombre">#{item.numeroGlobal} · {item.nombre}</span>
+                      <a href={enlaceWhatsApp(item)} target="_blank" rel="noopener noreferrer" aria-label={`Notificar a ${item.nombre} por WhatsApp`}>
+                        <MessageCircle size={16} aria-hidden="true" />
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </article>
           ) : (
             <article className="sorteo-info-card">
@@ -420,7 +472,7 @@ export default function AdminSorteosVista({
               </ul>
               <div className="sorteo-info-stat">
                 <span>Rango de tickets</span>
-                <strong>#1 — #{totalTickets}</strong>
+                <strong>#1 — #{ticketsCampana.length}</strong>
               </div>
             </article>
           )}
@@ -430,9 +482,10 @@ export default function AdminSorteosVista({
               <Gift size={19} aria-hidden="true" />
               <h3>Reglas de la campaña</h3>
             </div>
-            <p>{supabaseConfigurado ? 'Participan solo reservas finalizadas con el pago verificado. Cada reserva genera un ticket.' : 'Participan los clientes frecuentes con reservas registradas durante el periodo activo.'}</p>
+            <p>{supabaseConfigurado ? 'Participan solo reservas finalizadas con el pago verificado. Cada reserva genera un ticket. Solo cuentan los partidos que terminan hasta las 8:00 p. m. del 22 de diciembre. Se sortean 5 pavos de 8 kg, uno por giro, y cada cliente puede ganar solo uno.' : 'Participan los clientes frecuentes con reservas registradas durante el periodo activo.'}</p>
             <div className="sorteo-rule-row"><span>1</span><strong>reserva</strong><em>=</em><strong>1 ticket</strong></div>
-            <div className="sorteo-rule-row sorteo-rule-row-corte"><span>{textoCorte}</span><em>·</em><strong>{etiquetaCorte}</strong></div>
+            <div className="sorteo-rule-row"><span>1</span><strong>giro</strong><em>=</em><strong>1 pavo de 8 kg</strong></div>
+            <div className="sorteo-rule-row sorteo-rule-row-corte"><span>22 dic · 8:00 p. m.</span><em>·</em><strong>corte de reservas</strong></div>
           </article>
         </aside>
       </section>
@@ -447,11 +500,11 @@ export default function AdminSorteosVista({
         <div>
           <p className="sorteo-kicker"><Sparkles size={15} aria-hidden="true" /> Fidelidad que se celebra</p>
           <h2 id="sorteo-titulo-principal">Gran Sorteo Navideño</h2>
-          <p>Un ticket por cada reserva elegible. El slot se detiene en un número y revela al ganador de la campaña.</p>
+          <p>Un ticket por cada reserva elegible. Son 5 giros: cada uno revela a un ganador distinto que se lleva un pavo.</p>
         </div>
         <div className="sorteo-campaign-pill">
           <Calendar size={17} aria-hidden="true" />
-          <span><strong>Campaña activa</strong> · hasta el 22 de diciembre</span>
+          <span><strong>Sorteo: 22 dic, 9:00 p. m.</strong> · válido para reservas hasta las 8:00 p. m.</span>
         </div>
       </section>
 
@@ -461,7 +514,7 @@ export default function AdminSorteosVista({
           <div>
             <span>Premio de la campaña</span>
             <strong>5 pavos</strong>
-            <small>Para el ticket ganador</small>
+            <small>1 pavo de 8 kg por ganador · 5 ganadores</small>
           </div>
         </article>
         <article className="sorteo-summary-card">
@@ -519,7 +572,7 @@ export default function AdminSorteosVista({
                 </thead>
                 <tbody>
                   {participantes.map((participante, index) => (
-                    <tr key={participante.cliente.id} className={ganadorVisible?.clienteId === participante.cliente.id ? 'fila-ganadora' : ''}>
+                    <tr key={participante.cliente.id} className={ganador?.clienteId === participante.cliente.id ? 'fila-ganadora' : ''}>
                       <td className="col-rank">{index + 1}</td>
                       <td><strong className="nombre-cliente-tab">{participante.cliente.nombre}</strong>{participante.tickets >= 8 && <span className="badge-top-tickets">Frecuente</span>}</td>
                       <td className="col-celular-tab">{participante.cliente.celular}</td>
@@ -538,8 +591,6 @@ export default function AdminSorteosVista({
           </div>
         )}
       </section>
-
-      {clienteGanador && <span className="sorteo-visually-hidden">Ganador: {clienteGanador.cliente.nombre}</span>}
     </main>
   )
 }

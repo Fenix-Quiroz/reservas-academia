@@ -4,6 +4,9 @@ import { supabase } from './supabase.js'
 
 export type EstadoSorteo = 'preparando' | 'ejecutado' | 'cancelado'
 
+// Un pavo por giro; cada cliente puede ganar solo uno.
+export const PREMIOS_SORTEO = 5
+
 export interface ResumenSorteo {
   id: string
   numero: number
@@ -15,10 +18,12 @@ export interface ResumenSorteo {
   ejecutadoAt?: string
 }
 
+// Estado de un sorteo: si está 'preparando' es la campaña en curso y
+// `tickets` es su snapshot; si está cerrado, `tickets` puede venir vacío.
 export interface ResultadoSorteoRemoto {
   sorteo: ResumenSorteo
   tickets: TicketSorteo[]
-  ganador: TicketSorteo
+  ganadores: TicketSorteo[]
 }
 
 type Registro = Record<string, unknown>
@@ -72,13 +77,30 @@ function normalizarResumen(valor: unknown): ResumenSorteo {
 export function normalizarResultadoSorteo(valor: unknown): ResultadoSorteoRemoto {
   const resultado = registro(valor, 'resultado-sorteo')
   const ticketsValor = resultado.tickets
+  const ganadoresValor = resultado.ganadores
   if (!Array.isArray(ticketsValor)) throw new Error('sorteo-tickets-invalidos')
+  if (!Array.isArray(ganadoresValor) || ganadoresValor.length === 0) throw new Error('sorteo-ganadores-invalidos')
   return {
     sorteo: normalizarResumen(resultado.sorteo),
     tickets: ticketsValor.map(normalizarTicket),
-    ganador: normalizarTicket(resultado.ganador),
+    ganadores: ganadoresValor.map(normalizarTicket),
   }
 }
+
+function normalizarFilaTicket(fila: unknown): TicketSorteo {
+  const ticket = registro(fila, 'ticket')
+  return normalizarTicket({
+    id: ticket.id,
+    clienteId: ticket.cliente_key,
+    nombre: ticket.alias,
+    celular: ticket.celular,
+    ticketIndex: ticket.ticket_index,
+    totalTickets: ticket.total_tickets_cliente,
+    numeroGlobal: ticket.numero,
+  })
+}
+
+const COLUMNAS_TICKET = 'id, numero, cliente_key, ticket_index, total_tickets_cliente, alias, celular'
 
 function clienteSupabase(): SupabaseClient {
   if (!supabase) throw new Error('supabase-no-configurado')
@@ -99,52 +121,52 @@ function normalizarFilaSorteo(fila: unknown): ResumenSorteo {
   })
 }
 
-export async function leerUltimoSorteoRemoto(): Promise<ResumenSorteo | null> {
+async function leerTicketsSorteo(sorteoId: string): Promise<TicketSorteo[]> {
+  const tamanoPagina = 1000
+  const filas: unknown[] = []
+
+  for (let inicioPagina = 0; ; inicioPagina += tamanoPagina) {
+    const { data, error } = await clienteSupabase()
+      .from('sorteo_tickets')
+      .select(COLUMNAS_TICKET)
+      .eq('sorteo_id', sorteoId)
+      .order('numero')
+      .range(inicioPagina, inicioPagina + tamanoPagina - 1)
+
+    if (error) throw error
+    filas.push(...data)
+    if (data.length < tamanoPagina) break
+  }
+
+  return filas.map(normalizarFilaTicket)
+}
+
+// Último sorteo (en curso o cerrado) con sus ganadores en orden de giro.
+// Los tickets solo se leen si la campaña sigue en curso.
+export async function leerSorteoActualRemoto(): Promise<ResultadoSorteoRemoto | null> {
   const { data, error } = await clienteSupabase()
     .from('sorteos')
     .select('id, numero, estado, desde, hasta, total_reservas, total_tickets, ejecutado_at')
-    .eq('estado', 'ejecutado')
-    .order('ejecutado_at', { ascending: false })
-    .order('hasta', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  if (error) throw error
-  return data ? normalizarFilaSorteo(data) : null
-}
-
-export async function leerUltimoResultadoRemoto(): Promise<TicketSorteo | null> {
-  const { data, error } = await clienteSupabase()
-    .from('sorteo_resultados')
-    .select('ticket_id, numero, alias, celular')
-    .order('seleccionado_at', { ascending: false })
+    .in('estado', ['preparando', 'ejecutado'])
+    .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()
 
   if (error) throw error
   if (!data) return null
+  const sorteo = normalizarFilaSorteo(data)
 
-  const resultado = registro(data, 'resultado-sorteo')
-  const ticketId = texto(resultado.ticket_id, 'resultado-ticket')
-  const { data: ticketData, error: ticketError } = await clienteSupabase()
-    .from('sorteo_tickets')
-    .select('cliente_key, ticket_index, total_tickets_cliente')
-    .eq('id', ticketId)
-    .maybeSingle()
+  const { data: resultados, error: errorResultados } = await clienteSupabase()
+    .from('sorteo_resultados')
+    .select(`ronda, sorteo_tickets(${COLUMNAS_TICKET})`)
+    .eq('sorteo_id', sorteo.id)
+    .order('ronda')
 
-  if (ticketError) throw ticketError
-  if (!ticketData) throw new Error('resultado-ticket-inexistente')
+  if (errorResultados) throw errorResultados
+  const ganadores = resultados.map((fila) => normalizarFilaTicket(registro(fila, 'resultado-sorteo').sorteo_tickets))
+  const tickets = sorteo.estado === 'preparando' ? await leerTicketsSorteo(sorteo.id) : []
 
-  const ticket = registro(ticketData, 'ticket')
-  return normalizarTicket({
-    id: ticketId,
-    clienteId: ticket.cliente_key,
-    nombre: resultado.alias,
-    celular: resultado.celular,
-    ticketIndex: ticket.ticket_index,
-    totalTickets: ticket.total_tickets_cliente,
-    numeroGlobal: resultado.numero,
-  })
+  return { sorteo, tickets, ganadores }
 }
 
 export async function ejecutarSorteoRemoto(): Promise<ResultadoSorteoRemoto> {

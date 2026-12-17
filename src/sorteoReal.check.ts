@@ -62,4 +62,23 @@ assert.equal(reservaConCelularActualizado.participantes[0]?.tickets, 2)
 assert.equal(reservaConCelularActualizado.participantes[0]?.cliente.id, 'cliente-cliente-estable')
 assert.equal(new Set(reservaConCelularActualizado.tickets.map((ticket) => ticket.clienteId)).size, 1)
 
+const participantesConUnTicket = prepararSorteoReal([
+  reserva({ id: 'u-1', alias: 'Ana', celular: '900000001' }),
+  reserva({ id: 'u-2', alias: 'Bruno', celular: '900000002' }),
+  reserva({ id: 'u-3', alias: 'Carlos', celular: '900000003' }),
+], null, '2026-11-12T23:59:59.999Z').participantes
+
+assert.equal(new Set(participantesConUnTicket.map((participante) => participante.tickets)).size, 1)
+assert.equal(new Set(participantesConUnTicket.map((participante) => participante.probabilidad)).size, 1)
+
+// Corte: solo partidos que terminan hasta el 22 dic a las 8:00 p. m. (hora de Lima).
+const conCorte = prepararSorteoReal([
+  reserva({ id: 'c-19-20', fecha: '2026-12-22', inicio: 19, horas: 1 }),
+  reserva({ id: 'c-1930-2030', fecha: '2026-12-22', inicio: 19.5, horas: 1 }),
+  reserva({ id: 'c-2030-2130', fecha: '2026-12-22', inicio: 20.5, horas: 1 }),
+  reserva({ id: 'c-dia-siguiente', fecha: '2026-12-23', inicio: 9, horas: 1 }),
+], null, '2026-12-23T23:59:59.999Z')
+
+assert.deepEqual(conCorte.tickets.map((ticket) => ticket.id), ['c-19-20'])
+
 console.log('✔ sorteoReal.check.ts OK')
