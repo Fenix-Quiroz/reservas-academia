@@ -97,6 +97,10 @@ function formatearPorcentaje(valor: number): string {
   return `${valor.toFixed(1)}%`
 }
 
+function formatearCelular(celular: string): string {
+  return celular.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')
+}
+
 function enlaceWhatsApp(ticket: TicketSorteo): string {
   const mensaje = `¡Hola ${ticket.nombre.split(' ')[0]}! 🎉 Ganaste un pavo de 8 kg en el sorteo navideño del Polideportivo El Jaguar con el Ticket #${ticket.numeroGlobal}.`
   return `https://wa.me/51${ticket.celular}?text=${encodeURIComponent(mensaje)}`
@@ -190,6 +194,7 @@ export default function AdminSorteosVista({
   const ganadorDePrueba = ganador && giroEsPrueba ? ganador : null
   const ganadorDestacado = ganadorDePrueba ?? (girando ? null : ganadores.at(-1) ?? null)
   const recienSorteado = Boolean(ganador && ganadorDestacado && ganador.id === ganadorDestacado.id)
+  const tableroCompleto = sinMasGiros && ganadores.length > 0
 
   function limpiarTemporizadores(): void {
     if (temporizadorPasoGiroRef.current !== null) window.clearTimeout(temporizadorPasoGiroRef.current)
@@ -419,6 +424,38 @@ export default function AdminSorteosVista({
           </div>
         </article>
 
+        <section className={`sorteo-tablero ${tableroCompleto ? 'sorteo-tablero-completo' : ''}`} aria-label="Tablero de ganadores">
+          <div className="sorteo-tablero-heading">
+            <Trophy size={20} aria-hidden="true" />
+            <h2>{tableroCompleto ? `¡Estos son los ${ganadores.length} ganadores!` : `Ganadores · ${ganadores.length} de ${PREMIOS_SORTEO}`}</h2>
+          </div>
+          <ol className="sorteo-tablero-casillas">
+            {Array.from({ length: PREMIOS_SORTEO }, (_, index) => {
+              const item = ganadores[index]
+              if (item) {
+                return (
+                  <li key={item.id} className="sorteo-tablero-casilla sorteo-tablero-casilla-llena">
+                    <span className="sorteo-tablero-pavo">Pavo {index + 1}</span>
+                    <strong className="sorteo-tablero-ticket">#{item.numeroGlobal}</strong>
+                    <span className="sorteo-tablero-nombre">{item.nombre}</span>
+                    <span className="sorteo-tablero-celular">{formatearCelular(item.celular)}</span>
+                  </li>
+                )
+              }
+              const siguiente = index === ganadores.length && !sinMasGiros
+              return (
+                <li key={`vacia-${index}`} className={`sorteo-tablero-casilla ${siguiente ? 'sorteo-tablero-casilla-siguiente' : ''}`}>
+                  <span className="sorteo-tablero-pavo">Pavo {index + 1}</span>
+                  <strong className="sorteo-tablero-ticket">?</strong>
+                  <span className="sorteo-tablero-nombre">
+                    {sinMasGiros ? 'Sin participantes' : siguiente ? (girando && !giroEsPrueba ? 'Girando…' : 'Siguiente') : 'Por sortear'}
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+
         <aside className="sorteo-side-column">
           {ganadorDestacado ? (
             <article className="sorteo-winner-card" role="alert">
@@ -433,7 +470,7 @@ export default function AdminSorteosVista({
               <h3>{ganadorDestacado.nombre}</h3>
               <p>{ganadorDePrueba ? 'Esta simulación no se guardó en Supabase.' : `Ganó con su oportunidad ${ganadorDestacado.ticketIndex} de ${ganadorDestacado.totalTickets} reservas en la campaña.`}</p>
               <div className="sorteo-winner-meta">
-                <span><strong>Celular</strong>{ganadorDestacado.celular}</span>
+                <span><strong>Celular</strong>{formatearCelular(ganadorDestacado.celular)}</span>
                 <span><strong>Premio</strong>1 pavo de 8 kg</span>
               </div>
               {!ganadorDePrueba && (
@@ -441,19 +478,6 @@ export default function AdminSorteosVista({
                   <MessageCircle size={18} aria-hidden="true" />
                   Notificar por WhatsApp
                 </a>
-              )}
-              {ganadores.length > 0 && (
-                <ol className="sorteo-winner-list" aria-label="Ganadores de la campaña">
-                  {ganadores.map((item, index) => (
-                    <li key={item.id}>
-                      <span className="sorteo-winner-list-pavo">Pavo {index + 1}</span>
-                      <span className="sorteo-winner-list-nombre">#{item.numeroGlobal} · {item.nombre}</span>
-                      <a href={enlaceWhatsApp(item)} target="_blank" rel="noopener noreferrer" aria-label={`Notificar a ${item.nombre} por WhatsApp`}>
-                        <MessageCircle size={16} aria-hidden="true" />
-                      </a>
-                    </li>
-                  ))}
-                </ol>
               )}
             </article>
           ) : (

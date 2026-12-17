@@ -87,6 +87,16 @@ assert.match(adminSorteos, /if \(sorteoEnCurso\) return crearParticipantesDesdeT
 assert.match(adminSorteos, /Girar pavo \$\{rondaActual\} de \$\{PREMIOS_SORTEO\}/)
 assert.match(adminSorteos, /const sinMasGiros = campanaCerrada \|\| ganadores\.length >= PREMIOS_SORTEO/)
 assert.match(adminSorteos, /1 pavo de 8 kg por ganador · 5 ganadores/)
+assert.match(adminSorteos, /className=\{`sorteo-tablero \$\{tableroCompleto \? 'sorteo-tablero-completo' : ''\}`\}/)
+assert.match(adminSorteos, /Array\.from\(\{ length: PREMIOS_SORTEO \}/)
+assert.match(adminSorteos, /'Por sortear'/)
+assert.match(adminSorteos, /¡Estos son los \$\{ganadores\.length\} ganadores!/)
+assert.ok(
+  adminSorteos.indexOf('<section className={`sorteo-tablero') > adminSorteos.indexOf('<article className="sorteo-slot-panel"')
+    && adminSorteos.indexOf('<section className={`sorteo-tablero') < adminSorteos.indexOf('<aside className="sorteo-side-column"'),
+  'El tablero de ganadores debe ir justo debajo del slot',
+)
+assert.doesNotMatch(adminSorteos, /sorteo-tablero[\s\S]{0,1500}enlaceWhatsApp\(item\)/)
 assert.match(adminSorteos, /<span>Premio de la campaña<\/span>[\s\S]*?<strong>5 pavos<\/strong>/)
 assert.doesNotMatch(adminSorteos, /2 horas de cancha gratis/)
 assert.match(adminSorteos, /<strong>Sorteo: 22 dic, 9:00 p. m.<\/strong> · válido para reservas hasta las 8:00 p. m./)

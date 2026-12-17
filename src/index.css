@@ -10557,40 +10557,122 @@ button:disabled {
   transform: translateY(-1px);
 }
 
-.sorteo-winner-list {
+.sorteo-tablero {
+  padding: clamp(16px, 2.5vw, 24px);
+  border: 1px solid var(--color-ink-700);
+  border-radius: var(--radius-lg);
+  background: var(--color-ink-900);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.sorteo-tablero-completo {
+  border-color: rgba(228, 179, 57, 0.6);
+  background: radial-gradient(circle at 50% 0%, rgba(228, 179, 57, 0.18), transparent 55%), var(--color-ink-900);
+  box-shadow: 0 0 0 1px rgba(228, 179, 57, 0.25), 0 18px 48px rgba(228, 179, 57, 0.12);
+}
+
+.sorteo-tablero-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--color-gold-400);
+}
+
+.sorteo-tablero-heading h2 {
+  margin: 0;
+  color: var(--color-ink-50);
+  font-size: clamp(1.1rem, 2vw, 1.45rem);
+  letter-spacing: -0.02em;
+}
+
+.sorteo-tablero-completo .sorteo-tablero-heading h2 {
+  color: var(--color-gold-100);
+}
+
+.sorteo-tablero-casillas {
   display: grid;
-  margin: 18px 0 0;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.sorteo-winner-list li {
-  display: flex;
+/* Una fila por ganador: el nombre se lleva todo el ancho libre y nunca se corta. */
+.sorteo-tablero-casilla {
+  display: grid;
+  grid-template-areas: "pavo ticket nombre celular";
+  grid-template-columns: 5.5em 4.5em minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--color-ink-50);
-  font-size: 0.82rem;
-}
-
-.sorteo-winner-list-pavo {
-  min-width: 3.4em;
-  color: var(--color-gold-400);
-  font-weight: 900;
-}
-
-.sorteo-winner-list-nombre {
-  flex: 1;
+  gap: 4px 16px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 12px 18px;
+  border: 1px dashed var(--color-ink-700);
+  border-radius: 12px;
+  color: var(--color-ink-400);
 }
 
-.sorteo-winner-list a {
-  display: inline-flex;
-  color: #25d366;
+.sorteo-tablero-casilla-siguiente {
+  border-color: rgba(228, 179, 57, 0.55);
+  color: var(--color-gold-100);
+}
+
+.sorteo-tablero-casilla-llena {
+  border: 1px solid rgba(228, 179, 57, 0.5);
+  background: linear-gradient(145deg, #382b0d, var(--color-ink-900) 70%);
+  color: var(--color-ink-50);
+  animation: sorteo-winner-enter 0.35s ease-out;
+}
+
+.sorteo-tablero-pavo {
+  grid-area: pavo;
+  color: var(--color-gold-400);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.sorteo-tablero-ticket {
+  grid-area: ticket;
+  color: var(--color-gold-100);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 1.4rem;
+  font-weight: 950;
+  letter-spacing: -0.05em;
+}
+
+.sorteo-tablero-casilla:not(.sorteo-tablero-casilla-llena) .sorteo-tablero-ticket {
+  color: var(--color-ink-700);
+}
+
+.sorteo-tablero-nombre {
+  grid-area: nombre;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.sorteo-tablero-celular {
+  grid-area: celular;
+  color: var(--color-gold-100);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* En el celular: Pavo y nombre arriba, #ticket y celular debajo. */
+@media (max-width: 600px) {
+  .sorteo-tablero-casilla {
+    grid-template-areas:
+      "pavo nombre"
+      "ticket celular";
+    grid-template-columns: 4.5em minmax(0, 1fr);
+    align-items: baseline;
+    padding: 12px 14px;
+  }
 }
 
 .sorteo-data-section {
@@ -10971,7 +11053,8 @@ button:disabled {
   .sorteo-slot-machine-girando .sorteo-slot-ticket-stack,
   .sorteo-slot-machine-girando .sorteo-slot-light,
   .sorteo-slot-ticket-ganador,
-  .sorteo-winner-card {
+  .sorteo-winner-card,
+  .sorteo-tablero-casilla-llena {
     animation: none;
   }
 }
