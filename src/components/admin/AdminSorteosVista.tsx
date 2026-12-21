@@ -402,7 +402,7 @@ export default function AdminSorteosVista({
               disabled={!puedeGirar}
             >
               <Sparkles size={19} aria-hidden="true" />
-              {girando ? 'Girando el sorteo…' : sinMasGiros ? 'Sorteo completado' : `Girar pavo ${rondaActual} de ${PREMIOS_SORTEO}`}
+              {girando ? 'Girando el sorteo…' : sinMasGiros ? 'Sorteo completado' : `Sortear pavo ${rondaActual} de ${PREMIOS_SORTEO}`}
             </button>
             {supabaseConfigurado && !sinMasGiros && (
               <button
