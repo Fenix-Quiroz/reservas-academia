@@ -15,8 +15,6 @@ import {
   Ticket,
   Trophy,
   Users,
-  Volume2,
-  VolumeX,
 } from 'lucide-react'
 import AdminMarca from './AdminMarca'
 import AdminHistorialClientes from './AdminHistorialClientes'
@@ -151,7 +149,7 @@ export default function AdminSorteosVista({
   const [errorSorteo, setErrorSorteo] = useState('')
   const [indiceVisible, setIndiceVisible] = useState(0)
   const [copiado, setCopiado] = useState(false)
-  const [sonidoHabilitado, setSonidoHabilitado] = useState(true)
+  const sonidoHabilitado = true
   const [tabActual, setTabActual] = useState<'sorteo' | 'historial'>('sorteo')
   const temporizadorPasoGiroRef = useRef<number | null>(null)
   // Resultado ya guardado en Supabase que se entrega al padre cuando termina la animación.
@@ -348,15 +346,6 @@ export default function AdminSorteosVista({
               <span className="sorteo-panel-kicker">El momento del sorteo</span>
               <h2>Gira el slot y descubre el ticket</h2>
             </div>
-            <button
-              type="button"
-              className="sorteo-sound-button"
-              onClick={() => setSonidoHabilitado((actual) => !actual)}
-              title={sonidoHabilitado ? 'Silenciar efectos' : 'Activar efectos de sonido'}
-            >
-              {sonidoHabilitado ? <Volume2 size={16} /> : <VolumeX size={16} />}
-              {sonidoHabilitado ? 'Sonido activo' : 'Sonido apagado'}
-            </button>
           </div>
 
           <div className={`sorteo-slot-machine ${girando ? 'sorteo-slot-machine-girando' : ''}`}>
