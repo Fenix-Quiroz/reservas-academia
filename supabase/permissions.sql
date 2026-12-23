@@ -1407,7 +1407,10 @@ begin
   from public.reservas r
   where r.celular = any(v_celulares)
     and r.estado = 'finalizado'
-    and r.pago_estado in ('confirmado', 'no_requerido');
+    and r.pago_estado in ('confirmado', 'no_requerido')
+    -- Reinicio para el sorteo de marzo: partidos desde el 22/12 9 p. m. (hora de Lima).
+    and (r.fecha + r.inicio::float8 * interval '1 hour') at time zone 'America/Lima'
+      >= timestamptz '2026-12-22 21:00:00 America/Lima';
 
   return coalesce(v_total, 0);
 end;
@@ -1488,6 +1491,9 @@ begin
     where r.cliente_id = p_cliente_id
       and r.estado = 'finalizado'
       and r.pago_estado in ('confirmado', 'no_requerido')
+      -- Reinicio para el sorteo de marzo: partidos desde el 22/12 9 p. m. (hora de Lima).
+      and (r.fecha + r.inicio::float8 * interval '1 hour') at time zone 'America/Lima'
+        >= timestamptz '2026-12-22 21:00:00 America/Lima'
   );
 end;
 $function$;

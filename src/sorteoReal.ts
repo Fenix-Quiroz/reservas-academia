@@ -1,5 +1,5 @@
 import type { ClienteFrecuente } from './clientesFrecuentes.js'
-import { esTicket } from './tickets.js'
+import { cuentaParaSorteoActual, esTicket } from './tickets.js'
 import type { Reserva } from './types.js'
 import type { ParticipanteSorteo, TicketSorteo } from './sorteoDemo.js'
 
@@ -7,16 +7,6 @@ export interface PreparacionSorteoReal {
   participantes: ParticipanteSorteo[]
   tickets: TicketSorteo[]
   reservasElegibles: Reserva[]
-}
-
-// Solo cuentan los partidos que empiezan desde las 9:00 p. m. del 22 de diciembre
-// (hora de Lima, sin horario de verano). Debe coincidir con fix-sorteos-marzo.sql
-// y fix-tickets-desde-22-dic-9pm.sql.
-export const INICIO_TICKETS_SORTEO = '2026-12-22T21:00:00-05:00'
-const INICIO_TICKETS_SORTEO_MS = Date.parse(INICIO_TICKETS_SORTEO)
-
-function inicioDeReservaMs(reserva: Reserva): number {
-  return Date.parse(`${reserva.fecha}T00:00:00-05:00`) + reserva.inicio * 3_600_000
 }
 
 function tiempoDeCreacion(reserva: Reserva): number | null {
@@ -38,7 +28,7 @@ export function filtrarReservasSorteo(
 
   return reservas
     .filter((reserva) => {
-      if (!esTicket(reserva) || !(inicioDeReservaMs(reserva) >= INICIO_TICKETS_SORTEO_MS)) return false
+      if (!esTicket(reserva) || !cuentaParaSorteoActual(reserva)) return false
       const creadoMs = tiempoDeCreacion(reserva)
       if (creadoMs === null) return false
       return creadoMs <= hastaMs

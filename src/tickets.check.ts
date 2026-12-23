@@ -5,7 +5,7 @@ import { contarTickets, esTicket } from './tickets.js'
 const base = (cambios: Partial<Reserva> = {}): Reserva => ({
   id: 'reserva-base',
   canchaId: 1,
-  fecha: '2026-01-01',
+  fecha: '2027-01-01',
   inicio: 7,
   horas: 1,
   alias: 'Fenix',
@@ -35,5 +35,13 @@ const reservas: Reserva[] = [
 assert.equal(contarTickets(reservas, '931283181'), 3)
 assert.equal(contarTickets(reservas, '900000000'), 1)
 assert.equal(contarTickets(reservas, '999999999'), 0)
+
+// Reinicio del 22/12 9 p. m.: los partidos anteriores ya no suman tickets.
+const ticket = { estado: 'finalizado' as const, pagoEstado: 'confirmado' as const }
+assert.equal(contarTickets([
+  base({ ...ticket, id: 'antes', fecha: '2026-12-22', inicio: 20 }),
+  base({ ...ticket, id: 'justo', fecha: '2026-12-22', inicio: 21 }),
+  base({ ...ticket, id: 'despues', fecha: '2026-12-26', inicio: 19 }),
+], '931283181'), 2)
 
 console.log('✔ tickets.check.ts OK')
