@@ -14,7 +14,7 @@ assert.match(app, /const sincronizarMiasRef = useRef<\(\(\) => void\) \| null>\(
 assert.match(app, /void cargarMias\(mostrarCargaInicial\)/)
 assert.match(app, /document\.addEventListener\('visibilitychange'/)
 assert.match(app, /window\.addEventListener\('focus'/)
-assert.match(app, /if \(!supabaseConfigurado \|\| !verMias \|\| !tokens\.length\) return/)
+assert.match(app, /if \(!supabaseConfigurado \|\| !verMias \|\| \(!tokens\.length && !clienteId\)\) return/)
 assert.match(app, /window\.setInterval\(sincronizarMientrasSeVe, INTERVALO_MIS_RESERVAS_ACTIVAS_MS\)/)
 assert.doesNotMatch(app, /\}, \[verMias, tokens, intentoCarga\]\)/)
 
