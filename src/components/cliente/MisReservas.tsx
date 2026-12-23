@@ -144,18 +144,18 @@ export default function MisReservas({
 
   return (
     <section className="mis-reservas">
-      {/* Ticket de Gran Sorteo Navideño (Variante A - Golden Voucher) */}
-      <aside className="ticket-sorteo-voucher" aria-label="Ticket de Gran Sorteo Navideño">
+      {/* Ticket del próximo sorteo (Variante A - Golden Voucher) */}
+      <aside className="ticket-sorteo-voucher" aria-label="Tickets para el próximo sorteo de marzo">
         <div className="ticket-sorteo-cuerpo">
           <div className="ticket-sorteo-cabecera-fila">
             <span className="ticket-sorteo-badge">
-              <span aria-hidden="true">🎟️</span> Gran Sorteo Navideño
+              <span aria-hidden="true">🎟️</span> Próximo sorteo · Marzo
             </span>
             <button
               type="button"
               className="ticket-sorteo-btn-ver"
               onClick={() => setVerSorteo(true)}
-              aria-label="Ver sorteo navideño"
+              aria-label="Ver próximo sorteo"
             >
               <span>Ver sorteo</span>
               <span aria-hidden="true">↗</span>
@@ -174,12 +174,17 @@ export default function MisReservas({
                 </span>
               </div>
               <span className="ticket-sorteo-subconteo">
-                {ticketsAcumulados} {ticketsAcumulados === 1 ? 'reserva finalizada válida' : 'reservas finalizadas válidas'}
+                {ticketsAcumulados} {ticketsAcumulados === 1 ? 'reserva finalizada válida' : 'reservas finalizadas válidas'} desde el 22 de diciembre
               </span>
             </div>
           </div>
 
           <div className="ticket-sorteo-divisor" aria-hidden="true" />
+
+          <p className="ticket-sorteo-regla">
+            <span className="ticket-sorteo-regla-icono" aria-hidden="true">🦃</span>
+            <span>El sorteo navideño de los 5 pavos ya se realizó. Tus tickets se reiniciaron y ahora suman para el sorteo de marzo.</span>
+          </p>
 
           <p className="ticket-sorteo-regla">
             <span className="ticket-sorteo-regla-icono" aria-hidden="true">💡</span>
