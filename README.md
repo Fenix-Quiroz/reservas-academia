@@ -75,9 +75,9 @@ En Supabase hospedado, `SUPABASE_SERVICE_ROLE_KEY` es una variable reservada que
 
 El panel se abre en `/admin` y requiere iniciar sesión. La vista pública de clientes no requiere cuenta.
 
-Las reservas comienzan en horas enteras y pueden durar una hora, una hora y media, dos o tres horas. El precio se calcula proporcionalmente al precio por hora de cada campo. El orden recomendado para una base existente es ejecutar `fix-monto-reservas.sql`, `fix-control-clientes.sql` y finalmente `fix-horarios-academia.sql`; este último reemplaza las funciones públicas con sus firmas decimales. Para cambiar únicamente la programación de C1, C2 y C3 sin tocar una base ya operativa, usa `fix-horarios-academia-programacion.sql`.
+Las reservas comienzan en bloques de media hora. Una secuencia de bloques libres requiere una duración mínima de una hora y puede durar `1`, `1.5`, `2`, `2.5` o `3` horas; un bloque libre aislado, sin vecinos libres inmediatos, puede reservarse por `0.5` horas. El precio se calcula proporcionalmente al precio por hora de cada campo. El orden recomendado para una base existente es ejecutar `fix-monto-reservas.sql`, `fix-control-clientes.sql` y finalmente `fix-horarios-academia.sql`; este último reemplaza las funciones públicas con sus firmas decimales. Para cambiar únicamente la programación de C1, C2 y C3 sin tocar una base ya operativa, usa `fix-horarios-academia-programacion.sql`.
 
-Los eventos especiales no son reservas públicas ni se incluyen todavía en el balance mensual: son bloqueos administrativos para torneos y actividades largas. Al cancelarlos se conserva el histórico y se libera el rango para futuras reservas.
+Los eventos especiales no son reservas públicas: son bloqueos administrativos para torneos y actividades largas. Sí se incluyen en el balance mensual y en sus exportaciones, agrupados por evento y campo. Al cancelarlos se conserva el histórico y se libera el rango para futuras reservas.
 
 ## Comprobaciones
 

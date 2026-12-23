@@ -10,6 +10,14 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-24-media-hora-aislada-design.md`
 
+## Estado de implementación
+
+La implementación del repositorio está completada: el dominio detecta bloques aislados, el selector público inicia esas reservas con `0.5` horas y las restricciones/RPC versionadas aceptan el monto proporcional. La cobertura local incluye bloques aislados en apertura, cierre y entre dos bloques ocupados, además de secuencias que deben conservar el mínimo de una hora.
+
+Verificación técnica registrada el 29 de noviembre de 2026: `npm run check`, `npm run check:simulacion`, `npm run check:horarios-media` y `npm run check:ui` pasan. La aplicación se puede probar en modo local sin crear datos remotos.
+
+Pendiente operativo: confirmar que `supabase/fix-media-hora-aislada.sql` y las migraciones canónicas equivalentes estén aplicadas en el proyecto Supabase de destino antes de publicar cambios de frontend.
+
 ## Global Constraints
 
 - Un bloque aislado es libre y no tiene un bloque libre contiguo inmediatamente antes ni después.

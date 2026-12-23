@@ -2,6 +2,7 @@
 
 Fecha de auditoría inicial: 25 de octubre de 2026  
 Última auditoría de seguimiento: 25 de octubre de 2026  
+Última actualización técnica de esta auditoría: 29 de noviembre de 2026<br>
 Alcance: recorrido público para seleccionar un campo, elegir horario, ingresar datos, subir comprobante Yape y consultar “Mis reservas”.  
 Fuera de alcance: panel administrativo.
 
@@ -13,173 +14,44 @@ Se corrigió un caso de una ruta secundaria: el estado vacío podía aparecer ju
 
 La prueba final de creación y subida contra producción no se ejecutó porque habría creado una reserva real y subido un comprobante. Sí se verificó la carga pública de horarios desde Supabase en modo lectura.
 
+La actualización técnica del 29 de noviembre confirmó con el código y los checks enfocados que los bloques libres aislados pueden reservarse por 30 minutos. La prueba contra producción continúa fuera de alcance porque crearía una reserva y un comprobante reales.
+
 ## Lista de hallazgos
 
 | ID | Prioridad | Estado | Hallazgo |
 | --- | --- | --- | --- |
-| H-01 | Media | Pendiente — decisión del dueño | Un horario puede mostrarse como “Libre” aunque el botón esté deshabilitado porque no permite completar la duración mínima. |
+| H-01 | Media | Corregido — verificado en código y checks | Un bloque libre aislado entre bloques ocupados puede seleccionarse como reserva de 30 minutos; las secuencias conectadas siguen requiriendo al menos una hora. |
 | H-02 | Media | Corregido — verificado | El navegador mostraba una advertencia por dos clientes de Supabase usando el mismo almacenamiento de sesión. |
 | H-03 | Baja | Corregido — verificado | En el modo local, un intento sin comprobante podía dejar registrado el cliente aunque no se crease la reserva. |
 | H-04 | Baja | Verificado — correcto en remoto | El modo local no muestra la etiqueta de comprobante pendiente en “Mis reservas” porque la reserva simulada no tiene `pagoEstado`; el flujo remoto sí la muestra. |
-| H-05 | Baja | Corregido para flujo público — XLSX administrativo pendiente | El build funciona, pero Vite advierte que algunos archivos JavaScript son grandes. |
+| H-05 | Baja | Mejora pendiente — chunks grandes | El build funciona, pero Vite sigue advirtiendo por chunks mayores de 500 KB, incluidos los módulos de exportación. |
 | H-06 | Media | Corregido — verificado | “Mis reservas” mostraba “Aún no tienes reservas” mientras todavía esperaba la respuesta remota. |
 | H-07 | Media | Corregido — verificado | “Ya reservé antes” dejaba el botón de búsqueda deshabilitado sin comprobante y en remoto no existía una búsqueda pública de cliente. |
 | H-08 | Baja | Corregido — verificado | Si falla la consulta remota de “Mis reservas”, puede mostrarse también “Aún no tienes reservas” junto al mensaje de error. |
 | H-09 | Baja | Verificado — sin hallazgo | El cambio mediante “No soy [nombre]” podría mezclar reservas o tokens entre el cliente anterior y el nuevo. |
 
-## H-01 — Horario que dice “Libre” pero no se puede seleccionar
+## H-01 — Reservas de media hora aislada
 
-### Resumen
+Estado actual: corregido y verificado en código y checks.
 
-Este es un problema de claridad en la interfaz, no de cálculo de disponibilidad.
+La observación original confundía un bloque libre aislado con un bloque libre que forma parte de una secuencia. La regla vigente es intencional:
 
-El sistema correctamente evita que el usuario reserve solo 30 minutos cuando ese bloque no puede conectarse con otro bloque libre para cumplir la duración mínima de una hora. Sin embargo, la fila sigue mostrando el texto “Libre”, aunque el botón está deshabilitado.
+- Una secuencia de bloques libres requiere una duración mínima de una hora.
+- Un bloque libre sin vecino libre inmediato antes ni después puede reservarse por `0.5` horas.
+- Una selección aislada de 30 minutos no se amplía mientras sus vecinos sigan ocupados.
+- Los bordes de apertura y cierre también pueden reservarse por media hora cuando el vecino fuera del horario no existe.
 
-El usuario puede interpretar que la aplicación está fallando porque ve un horario libre, lo pulsa y no ocurre nada.
+En el ejemplo de 3:00–3:30 ocupado, 3:30–4:00 libre y 4:00–4:30 ocupado, el bloque de 3:30–4:00 debe aparecer como `Libre` y el botón debe poder seleccionarse. Al seleccionarlo, la reserva comienza con `0.5` horas y muestra el precio proporcional.
 
-### Ejemplo observado
+La implementación usa `esBloqueAislado` en [reservas.ts](../src/reservas.ts#L45-L52) y calcula la duración mínima dinámica en [SelectorHorario.tsx](../src/components/cliente/SelectorHorario.tsx#L102-L104). La selección aplica esa duración en [SelectorHorario.tsx](../src/components/cliente/SelectorHorario.tsx#L164-L173).
 
-Supongamos estos bloques consecutivos:
+### Evidencia
 
-| Horario | Disponibilidad real |
-| --- | --- |
-| 3:00–3:30 p. m. | Ocupado |
-| 3:30–4:00 p. m. | Libre |
-| 4:00–4:30 p. m. | Ocupado |
+- [reservas.check.ts](../src/reservas.check.ts#L52-L77) cubre media hora válida, bloques aislados en apertura, cierre y entre dos bloques ocupados, además de secuencias que deben mantener una hora mínima.
+- [simulacionClienteReservas.check.ts](../src/simulacionClienteReservas.check.ts#L191-L203) verifica una agenda con un bloque aislado entre bloques ocupados.
+- `npm run check`, `npm run check:simulacion`, `npm run check:horarios-media` y `npm run check:ui` pasan.
 
-El bloque de 3:30–4:00 está libre físicamente, pero no puede iniciar una reserva normal de una hora porque el bloque siguiente está ocupado. Por eso el sistema lo deshabilita.
-
-El problema es que visualmente aparece así:
-
-```text
-3:30 p. m. a 4:00 p. m.   S/ ...   Libre
-``` 
-
-pero el botón no permite hacer clic.
-
-### Qué está pasando en el código
-
-La decisión de permitir el clic usa dos condiciones:
-
-```tsx
-disabled={!h.libre || !puedeSeleccionarse}
-```
-
-Esto significa:
-
-- `h.libre`: el bloque de 30 minutos no está ocupado.
-- `puedeSeleccionarse`: además debe cumplir las reglas de duración mínima, conexión con el siguiente bloque y ampliación o reducción de la selección.
-
-En cambio, la etiqueta solo revisa `h.libre`:
-
-```tsx
-h.libre ? (seleccionado ? 'Seleccionado' : 'Libre') : 'Ocupado'
-```
-
-Por eso un bloque puede tener simultáneamente estas dos condiciones:
-
-```text
-h.libre = true
-puedeSeleccionarse = false
-```
-
-El comportamiento está implementado en [SelectorHorario.tsx](../src/components/cliente/SelectorHorario.tsx#L206-L238).
-
-### Comportamiento esperado
-
-La interfaz debería diferenciar claramente estos casos:
-
-- Bloque libre y seleccionable: `Libre`.
-- Bloque ocupado: `Ocupado`.
-- Bloque libre, pero sin duración mínima disponible: `No disponible para 1 hora`.
-- Bloque que forma parte de la selección: `Seleccionado`.
-
-También sería conveniente que el texto accesible del botón explique por qué está deshabilitado, especialmente para usuarios que navegan con lector de pantalla.
-
-### Corrección recomendada
-
-Mantener las reglas actuales de disponibilidad y cambiar únicamente el estado visual:
-
-```tsx
-const estadoHorario = !h.libre
-  ? 'Ocupado'
-  : seleccionado
-    ? 'Seleccionado'
-    : puedeSeleccionarse
-      ? 'Libre'
-      : 'No disponible para 1 hora'
-```
-
-La corrección no debe hacer reservable el bloque. Solo debe explicar mejor por qué está deshabilitado.
-
-### Pasos para reproducir
-
-1. Abrir la reserva pública.
-2. Elegir un campo.
-3. Seleccionar un día y turno con un bloque libre aislado entre bloques ocupados.
-4. Ubicar el bloque de 30 minutos aislado.
-5. Observar que muestra `Libre`, pero el botón está deshabilitado.
-
-### Prueba práctica haciendo una reserva local
-
-Esta es la forma segura de probarlo sin crear datos reales en Supabase.
-
-#### 1. Iniciar la aplicación sin conexión a Supabase
-
-En PowerShell, dentro de la carpeta del proyecto, ejecutar:
-
-```powershell
-$env:VITE_SUPABASE_URL = ''
-$env:VITE_SUPABASE_PUBLISHABLE_KEY = ''
-npm run dev -- --host 0.0.0.0 --port 4174
-```
-
-Después abrir `http://localhost:4174`.
-
-#### 2. Crear la primera reserva de prueba
-
-1. Elegir Campo 1.
-2. Elegir una fecha futura sin reservas de prueba previas.
-3. Elegir el turno `Tarde`.
-4. Seleccionar `4:00 p. m. a 5:00 p. m.`.
-5. Continuar con los datos.
-6. Ingresar un alias y celular de prueba, por ejemplo `Prueba Uno` y `987654321`.
-7. Seleccionar una imagen local válida como comprobante.
-8. Pulsar `Subir comprobante y asegurar reserva`.
-
-En este modo local no se sube nada a Supabase. La reserva se guarda solamente en el almacenamiento local del navegador y sirve para ocupar el horario de 4:00 a 5:00.
-
-#### 3. Comprobar el horario anterior
-
-Volver al inicio y repetir la selección del mismo campo, fecha y turno. Luego revisar el bloque `3:30 p. m. a 4:00 p. m.`.
-
-El resultado esperado actualmente es:
-
-```text
-3:30–4:00 p. m.  Libre       botón deshabilitado
-4:00–5:00 p. m.  Ocupado     botón deshabilitado
-```
-
-Para confirmar el hallazgo, intenta pulsar `3:30 p. m. a 4:00 p. m.`. No debería seleccionarse, aunque el texto diga `Libre`.
-
-La razón es que el sistema exige al menos una hora para bloques conectados. Como 4:00–4:30 ya está ocupado, no existe una hora completa empezando a las 3:30.
-
-#### 4. Limpiar la prueba local
-
-Al terminar, abrir una ventana privada nueva o borrar los datos del sitio `localhost:4174`. No es necesario borrar nada en Supabase porque esta prueba se ejecuta sin conexión al proyecto remoto.
-
-#### Prueba equivalente en producción
-
-No se recomienda hacerla directamente en producción solo para reproducir este hallazgo. Requeriría crear una reserva real con comprobante, ocuparía un horario y dejaría registros de pago. Si se dispone de un entorno de pruebas, los mismos pasos sirven allí.
-
-### Criterios para darlo por corregido
-
-- Ningún botón deshabilitado por duración mínima muestra `Libre`.
-- Un bloque ocupado sigue mostrando `Ocupado`.
-- Un bloque libre y seleccionable sigue mostrando `Libre`.
-- Un bloque aislado que sí puede reservarse por 30 minutos sigue siendo seleccionable.
-- Las reglas actuales de duración y disponibilidad no cambian.
-- Las verificaciones de horarios y el recorrido manual de reserva siguen pasando.
+La auditoría anterior queda corregida: H-01 ya no es un pendiente funcional. La prueba de creación y subida contra producción sigue fuera de alcance porque crearía una reserva y un comprobante reales.
 
 ## H-02 — Advertencia por dos clientes de Supabase
 
@@ -286,27 +158,34 @@ Archivo relacionado: [MisReservas.tsx](../src/components/cliente/MisReservas.tsx
 
 ## H-05 — Tamaño de los archivos generados
 
-Estado actual: corregido para la carga pública; queda una advertencia asociada al módulo XLSX del panel administrativo.
+Estado actual: la aplicación administrativa se carga por separado, pero queda una mejora de optimización de chunks.
 
 ### Causa
 
-`main.tsx` importaba de forma estática tanto la aplicación pública como la aplicación administrativa. Por eso el código administrativo se incluía en el primer archivo JavaScript descargado por cualquier visitante, aunque estuviera entrando al flujo público de reservas.
+La aplicación administrativa y sus exportadores generan chunks separados de la entrada pública. La carga administrativa ya no se incluye completa en el flujo normal de reservas, pero el build todavía contiene archivos grandes.
 
 ### Corrección aplicada
 
-- `App` y `AdminApp` ahora se cargan con `React.lazy` y `Suspense`.
-- La aplicación pública y la administrativa se generan como chunks separados.
-- El chunk inicial público pasó aproximadamente de 544 KB a 226 KB sin comprimir, y de 155 KB a 70 KB comprimido con gzip.
+- `AdminApp` se carga de forma diferida mediante `React.lazy` y `Suspense` según la ruta.
+- La entrada pública y la aplicación administrativa se generan como chunks separados.
 - La ruta pública ya no descarga el bundle administrativo completo.
 - Se dejó una pantalla breve de `Cargando…` mientras se descarga el código de la ruta elegida.
 
 ### Verificación
 
-`npm run build`, `npm run typecheck`, `npm run lint`, `npm run check`, `npm run check:ui` y las comprobaciones de componentes y flujo terminaron correctamente.
+`npm run build`, `npm run typecheck`, `npm run lint`, `npm run check`, `npm run check:ui` y las comprobaciones de componentes y flujo terminan correctamente.
 
-### Pendiente administrativo
+### Mejora pendiente
 
-El build todavía advierte por el chunk de `xlsx`, de aproximadamente 871 KB. Ese módulo solo se usa para exportar el balance desde el panel administrativo y no se descarga durante la carga pública. Optimizar o reemplazar esa librería puede hacerse después, cuando se trabaje el panel administrativo; ocultar la advertencia sin reducir el archivo no sería una optimización real.
+En la verificación del 29 de noviembre, Vite generó aproximadamente estos chunks minificados:
+
+```text
+main       548.13 KB
+xlsx       870.03 KB
+exceljs    939.98 KB
+```
+
+Vite mantiene la advertencia para chunks mayores de 500 KB. La mejora pendiente es cargar los exportadores bajo demanda, dividirlos o reemplazarlos; aumentar el límite de advertencia sin reducir el tamaño no sería una optimización real.
 
 Archivo relacionado: [main.tsx](../src/main.tsx).
 
@@ -427,15 +306,16 @@ Pasaron las verificaciones de tipos, lint, build, reservas, escenarios, horarios
 
 En la auditoría de seguimiento pasaron `npm run typecheck`, `npm run lint`, `npm run build` y todos los scripts `check:*` disponibles: reservas, interfaz, componentes, escenarios, horarios, administración, validación, tokens, control de clientes, Supabase, balance, estado, pagos, alarmas, eventos, balance demo, TypeScript y bloqueo de acciones.
 
-También se probó manualmente la carga diferida de `/` y `/admin`, la selección de Campo 1, fecha, turno y horario, la ampliación automática de 30 minutos a una hora, el bloque aislado de 3:30–4:00 que permanece deshabilitado aunque dice `Libre` (H-01), el avance a datos, el número Yape vertical, el botón de copia, el comprobante obligatorio y la ausencia del camino eliminado “Ya reservé antes” (H-07).
+En la verificación técnica del 29 de noviembre también pasaron `npm run check`, `npm run check:simulacion`, `npm run check:horarios-media` y `npm run check:ui`. El build terminó con código 0 y conserva únicamente la advertencia de chunks grandes documentada en H-05.
+
+La revisión técnica actual confirmó en código y checks que el bloque aislado de 3:30–4:00 puede seleccionarse por 30 minutos cuando sus vecinos están ocupados. No se repitió la creación y subida contra producción para no crear datos reales.
 
 ## Orden de trabajo sugerido
 
-1. Decidir si se corrige H-01, porque es el hallazgo visible para el usuario durante la elección del horario.
-2. Mantener H-02 corregido y verificarlo después de cada despliegue del frontend.
-3. Mantener H-03 y H-04 corregidos y verificados.
-4. Mantener H-07 corregido y verificado.
-5. Mantener H-08 corregido y verificado.
-6. Mantener H-09 verificado y sin mezcla de identidades.
-7. Mantener H-06 corregido y verificado.
-8. Mantener H-05 optimizado para el flujo público; dejar la reducción del chunk XLSX administrativo como mejora posterior.
+1. Mantener H-02 corregido y verificarlo después de cada despliegue del frontend.
+2. Mantener H-03 y H-04 corregidos y verificados.
+3. Mantener H-07 corregido y verificado.
+4. Mantener H-08 corregido y verificado.
+5. Mantener H-09 verificado y sin mezcla de identidades.
+6. Mantener H-06 corregido y verificado.
+7. Atender la optimización de chunks de H-05 como mejora de rendimiento posterior.
