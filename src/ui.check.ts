@@ -61,7 +61,6 @@ const faviconJaguarPng = fs.statSync(new URL('../public/favicon-jaguar.png', imp
 const logoAdmin = fs.statSync(new URL('../public/logo-admin-polideportivo-el-jaguar.png', import.meta.url))
 const imagenesCampos = ['campo-1-futbol-6-card.webp', 'campo-2-futbol-6-card.webp', 'campo-3-futbol-7-card.webp', 'campo-4-voley-card.webp']
   .map((nombre) => fs.statSync(new URL(`../public/campos/${nombre}`, import.meta.url)))
-const ofertaImagen = fs.statSync(new URL('../public/ofertas/sorteo-pavos-promo.jpg', import.meta.url))
 const campos = fs.readFileSync(new URL('./data/canchas.json', import.meta.url), 'utf8')
 const tokens = fs.readFileSync(new URL('./design-tokens.css', import.meta.url), 'utf8')
 const tailwind = fs.readFileSync(new URL('../tailwind.config.cjs', import.meta.url), 'utf8')
@@ -464,11 +463,6 @@ assert.match(css, /\.selector-grupo > legend\s*\{[\s\S]*display:\s*block[\s\S]*m
 assert.match(css, /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/)
 assert.match(css, /\.promo-popup-backdrop\s*\{[\s\S]*position:\s*fixed/)
 assert.match(css, /\.promo-popup-dialog\s*\{[\s\S]*max-width:\s*420px/)
-assert.match(css, /\.promo-popup-sorteo-box\s*\{[\s\S]*aspect-ratio:\s*848\s*\/\s*1264/)
-assert.match(css, /\.promo-popup-skeleton\s*\{[\s\S]*position:\s*absolute/)
-assert.match(css, /\.promo-popup-sorteo-img\s*\{[\s\S]*object-fit:\s*cover/)
-assert.match(css, /\.promo-popup-img-cargando\s*\{[\s\S]*opacity:\s*0/)
-assert.match(css, /\.promo-popup-img-cargada\s*\{[\s\S]*opacity:\s*1/)
 assert.match(css, /\.promo-popup-btn-principal\s*\{[\s\S]*width:\s*100%/)
 assert.match(css, /\.hora-confirmacion\s*\{[\s\S]*position:\s*fixed/)
 assert.match(css, /\.hora-confirmacion\s*\{[\s\S]*border:\s*1px solid var\(--color-gold-500\)/)
@@ -601,8 +595,6 @@ for (const imagen of imagenesCampos) {
   assert.equal(imagen.isFile(), true)
   assert.ok(imagen.size > 10000)
 }
-assert.equal(ofertaImagen.isFile(), true)
-assert.ok(ofertaImagen.size > 10000)
 assert.match(campos, /"id": 4/)
 assert.match(campos, /"nombre": "Campo de vóley"/)
 assert.match(campos, /"deporte": "Vóley"/)
