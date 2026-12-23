@@ -27,19 +27,21 @@ function tiempoDeCreacion(reserva: Reserva): number | null {
 
 export function filtrarReservasSorteo(
   reservas: readonly Reserva[],
-  desde: string | null | undefined,
+  // No filtra por fecha de creación: las campañas se separan por el inicio del
+  // partido (INICIO_TICKETS_SORTEO). Una reserva creada antes del sorteo de pavos
+  // para jugar después también cuenta. El parámetro se conserva por compatibilidad.
+  _desde: string | null | undefined,
   hasta: string,
 ): Reserva[] {
-  const desdeMs = desde ? Date.parse(desde) : null
   const hastaMs = Date.parse(hasta)
-  if ((desdeMs !== null && !Number.isFinite(desdeMs)) || !Number.isFinite(hastaMs)) return []
+  if (!Number.isFinite(hastaMs)) return []
 
   return reservas
     .filter((reserva) => {
       if (!esTicket(reserva) || !(inicioDeReservaMs(reserva) >= INICIO_TICKETS_SORTEO_MS)) return false
       const creadoMs = tiempoDeCreacion(reserva)
       if (creadoMs === null) return false
-      return (desdeMs === null || creadoMs > desdeMs) && creadoMs <= hastaMs
+      return creadoMs <= hastaMs
     })
     .sort((a, b) => {
       const tiempoA = tiempoDeCreacion(a) ?? 0

@@ -40,13 +40,13 @@ assert.equal(primerSorteo.participantes.find((participante) => participante.clie
 assert.equal(primerSorteo.participantes.find((participante) => participante.cliente.celular === '900000000')?.tickets, 1)
 assert.equal(primerSorteo.tickets.every((ticket) => ticket.totalTickets >= 1), true)
 
-const segundoSorteo = prepararSorteoReal(
-  reservas,
-  '2026-11-12T23:59:59.999Z',
-  '2026-11-15T23:59:59.999Z',
-)
+// Reserva creada el 20/12 (antes del sorteo de pavos) para jugar el 26/12:
+// cuenta en el sorteo de marzo aunque "desde" sea el cierre del sorteo anterior.
+const creadaAntesDePavos = prepararSorteoReal([
+  reserva({ id: 'creada-20-juega-26', fecha: '2026-12-26', inicio: 19, createdAt: '2026-12-20T15:00:00.000Z' }),
+], '2026-12-23T02:05:00.000Z', '2027-03-01T00:00:00.000Z')
 
-assert.deepEqual(segundoSorteo.tickets.map((ticket) => ticket.id), [])
+assert.deepEqual(creadaAntesDePavos.tickets.map((ticket) => ticket.id), ['creada-20-juega-26'])
 
 const reservaConCliente = (clienteId: string, cambios: Partial<Reserva> = {}): Reserva => Object.assign(
   reserva(cambios),

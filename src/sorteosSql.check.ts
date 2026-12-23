@@ -48,6 +48,7 @@ const marzo = fs.readFileSync(new URL('../supabase/fix-sorteos-marzo.sql', impor
 assert.match(marzo, /v_inicio_tickets constant timestamptz := timestamptz '2026-12-22 21:00:00 America\/Lima'/i)
 assert.match(marzo, /\(reserva\.fecha \+ reserva\.inicio::float8 \* interval '1 hour'\) at time zone 'America\/Lima' >= v_inicio_tickets/i)
 assert.doesNotMatch(marzo, /v_corte/i)
+assert.doesNotMatch(marzo, /created_at > v_desde/i, 'marzo no debe excluir reservas creadas antes del sorteo de pavos')
 assert.match(marzo, /v_premios constant integer := 5/i)
 assert.match(marzo, /grant execute on function public\.ejecutar_sorteo\(\) to authenticated/i)
 

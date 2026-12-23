@@ -3,6 +3,8 @@
 -- ven los clientes (fix-tickets-desde-22-dic-9pm.sql). Sin tope final: el
 -- sorteo toma todo lo finalizado y pagado hasta el momento del primer giro.
 -- Ejecutar después de fix-sorteos-corte-8pm.sql. Reemplaza su corte.
+-- No filtra por fecha de creación: una reserva hecha antes del sorteo de pavos
+-- para jugar desde el 22/12 9 p. m. también cuenta (igual que en Mis reservas).
 
 create or replace function public.ejecutar_sorteo()
 returns jsonb
@@ -65,7 +67,6 @@ begin
       from public.reservas as reserva
       where reserva.estado = 'finalizado'
         and reserva.pago_estado in ('confirmado', 'no_requerido')
-        and (v_desde is null or reserva.created_at > v_desde)
         and reserva.created_at <= v_hasta
         -- Inicio del partido = fecha + inicio, en hora de Lima.
         and (reserva.fecha + reserva.inicio::float8 * interval '1 hour') at time zone 'America/Lima' >= v_inicio_tickets
