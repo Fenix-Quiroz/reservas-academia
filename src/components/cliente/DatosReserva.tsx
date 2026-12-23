@@ -451,7 +451,7 @@ export default function DatosReserva({
         }}
       >
         <label>
-          <span>Nombre y apellido para reservas y sorteos navideños</span>
+          <span>Nombre y apellido para reservas y sorteos</span>
           <input
             id="alias-reserva"
             value={alias}
