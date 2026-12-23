@@ -44,4 +44,11 @@ assert.match(corte8pm, /\(reserva\.fecha \+ \(reserva\.inicio \+ reserva\.horas\
 assert.match(corte8pm, /v_premios constant integer := 5/i)
 assert.match(corte8pm, /grant execute on function public\.ejecutar_sorteo\(\) to authenticated/i)
 
+const marzo = fs.readFileSync(new URL('../supabase/fix-sorteos-marzo.sql', import.meta.url), 'utf8')
+assert.match(marzo, /v_inicio_tickets constant timestamptz := timestamptz '2026-12-22 21:00:00 America\/Lima'/i)
+assert.match(marzo, /\(reserva\.fecha \+ reserva\.inicio::float8 \* interval '1 hour'\) at time zone 'America\/Lima' >= v_inicio_tickets/i)
+assert.doesNotMatch(marzo, /v_corte/i)
+assert.match(marzo, /v_premios constant integer := 5/i)
+assert.match(marzo, /grant execute on function public\.ejecutar_sorteo\(\) to authenticated/i)
+
 console.log('✔ sorteosSql.check.ts OK')

@@ -4,7 +4,7 @@ import { supabase } from './supabase.js'
 
 export type EstadoSorteo = 'preparando' | 'ejecutado' | 'cancelado'
 
-// Un pavo por giro; cada cliente puede ganar solo uno.
+// Un premio por giro; cada cliente puede ganar solo uno.
 export const PREMIOS_SORTEO = 5
 
 export interface ResumenSorteo {

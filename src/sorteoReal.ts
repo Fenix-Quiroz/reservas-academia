@@ -9,13 +9,14 @@ export interface PreparacionSorteoReal {
   reservasElegibles: Reserva[]
 }
 
-// Solo cuentan los partidos que terminan hasta las 8:00 p. m. del 22 de diciembre
-// (hora de Lima, sin horario de verano). Debe coincidir con fix-sorteos-corte-8pm.sql.
-export const CORTE_SORTEO = '2026-12-22T20:00:00-05:00'
-const CORTE_SORTEO_MS = Date.parse(CORTE_SORTEO)
+// Solo cuentan los partidos que empiezan desde las 9:00 p. m. del 22 de diciembre
+// (hora de Lima, sin horario de verano). Debe coincidir con fix-sorteos-marzo.sql
+// y fix-tickets-desde-22-dic-9pm.sql.
+export const INICIO_TICKETS_SORTEO = '2026-12-22T21:00:00-05:00'
+const INICIO_TICKETS_SORTEO_MS = Date.parse(INICIO_TICKETS_SORTEO)
 
-function finDeReservaMs(reserva: Reserva): number {
-  return Date.parse(`${reserva.fecha}T00:00:00-05:00`) + (reserva.inicio + reserva.horas) * 3_600_000
+function inicioDeReservaMs(reserva: Reserva): number {
+  return Date.parse(`${reserva.fecha}T00:00:00-05:00`) + reserva.inicio * 3_600_000
 }
 
 function tiempoDeCreacion(reserva: Reserva): number | null {
@@ -35,7 +36,7 @@ export function filtrarReservasSorteo(
 
   return reservas
     .filter((reserva) => {
-      if (!esTicket(reserva) || !(finDeReservaMs(reserva) <= CORTE_SORTEO_MS)) return false
+      if (!esTicket(reserva) || !(inicioDeReservaMs(reserva) >= INICIO_TICKETS_SORTEO_MS)) return false
       const creadoMs = tiempoDeCreacion(reserva)
       if (creadoMs === null) return false
       return (desdeMs === null || creadoMs > desdeMs) && creadoMs <= hastaMs

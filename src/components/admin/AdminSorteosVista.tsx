@@ -100,7 +100,7 @@ function formatearCelular(celular: string): string {
 }
 
 function enlaceWhatsApp(ticket: TicketSorteo): string {
-  const mensaje = `¡Hola ${ticket.nombre.split(' ')[0]}! 🎉 Ganaste un pavo de 8 kg en el sorteo navideño del Polideportivo El Jaguar con el Ticket #${ticket.numeroGlobal}.`
+  const mensaje = `¡Hola ${ticket.nombre.split(' ')[0]}! 🎉 Ganaste el premio del sorteo de marzo del Polideportivo El Jaguar con el Ticket #${ticket.numeroGlobal}.`
   return `https://wa.me/51${ticket.celular}?text=${encodeURIComponent(mensaje)}`
 }
 
@@ -391,7 +391,7 @@ export default function AdminSorteosVista({
               disabled={!puedeGirar}
             >
               <Sparkles size={19} aria-hidden="true" />
-              {girando ? 'Girando el sorteo…' : sinMasGiros ? 'Sorteo completado' : `Sortear pavo ${rondaActual} de ${PREMIOS_SORTEO}`}
+              {girando ? 'Girando el sorteo…' : sinMasGiros ? 'Sorteo completado' : `Sortear premio ${rondaActual} de ${PREMIOS_SORTEO}`}
             </button>
             {supabaseConfigurado && !sinMasGiros && (
               <button
@@ -424,7 +424,7 @@ export default function AdminSorteosVista({
               if (item) {
                 return (
                   <li key={item.id} className="sorteo-tablero-casilla sorteo-tablero-casilla-llena">
-                    <span className="sorteo-tablero-pavo">Pavo {index + 1}</span>
+                    <span className="sorteo-tablero-pavo">Premio {index + 1}</span>
                     <strong className="sorteo-tablero-ticket">#{item.numeroGlobal}</strong>
                     <span className="sorteo-tablero-nombre">{item.nombre}</span>
                     <span className="sorteo-tablero-celular">{formatearCelular(item.celular)}</span>
@@ -434,7 +434,7 @@ export default function AdminSorteosVista({
               const siguiente = index === ganadores.length && !sinMasGiros
               return (
                 <li key={`vacia-${index}`} className={`sorteo-tablero-casilla ${siguiente ? 'sorteo-tablero-casilla-siguiente' : ''}`}>
-                  <span className="sorteo-tablero-pavo">Pavo {index + 1}</span>
+                  <span className="sorteo-tablero-pavo">Premio {index + 1}</span>
                   <strong className="sorteo-tablero-ticket">?</strong>
                   <span className="sorteo-tablero-nombre">
                     {sinMasGiros ? 'Sin participantes' : siguiente ? (girando && !giroEsPrueba ? 'Girando…' : 'Siguiente') : 'Por sortear'}
@@ -451,7 +451,7 @@ export default function AdminSorteosVista({
               <div className="sorteo-winner-card-heading">
                 <span className="sorteo-winner-icon"><Trophy size={21} aria-hidden="true" /></span>
                 <div>
-                  <span>{ganadorDePrueba ? 'Vista previa' : campanaCerrada ? 'Campaña completada' : `Pavo ${ganadores.length} de ${PREMIOS_SORTEO}`}</span>
+                  <span>{ganadorDePrueba ? 'Vista previa' : campanaCerrada ? 'Campaña completada' : `Premio ${ganadores.length} de ${PREMIOS_SORTEO}`}</span>
                   <strong>{ganadorDePrueba ? 'Giro de prueba' : recienSorteado ? '¡Tenemos ganador!' : 'Último ganador'}</strong>
                 </div>
               </div>
@@ -460,7 +460,7 @@ export default function AdminSorteosVista({
               <p>{ganadorDePrueba ? 'Esta simulación no se guardó en Supabase.' : `Ganó con su oportunidad ${ganadorDestacado.ticketIndex} de ${ganadorDestacado.totalTickets} reservas en la campaña.`}</p>
               <div className="sorteo-winner-meta">
                 <span><strong>Celular</strong>{formatearCelular(ganadorDestacado.celular)}</span>
-                <span><strong>Premio</strong>1 pavo de 8 kg</span>
+                <span><strong>Premio</strong>Por decidir</span>
               </div>
               {!ganadorDePrueba && (
                 <a className="sorteo-whatsapp-action" href={enlaceWhatsApp(ganadorDestacado)} target="_blank" rel="noopener noreferrer">
@@ -495,10 +495,10 @@ export default function AdminSorteosVista({
               <Gift size={19} aria-hidden="true" />
               <h3>Reglas de la campaña</h3>
             </div>
-            <p>{supabaseConfigurado ? 'Participan solo reservas finalizadas con el pago verificado. Cada reserva genera un ticket. Solo cuentan los partidos que terminan hasta las 8:00 p. m. del 22 de diciembre. Se sortean 5 pavos de 8 kg, uno por giro, y cada cliente puede ganar solo uno.' : 'Participan los clientes frecuentes con reservas registradas durante el periodo activo.'}</p>
+            <p>{supabaseConfigurado ? 'Participan solo reservas finalizadas con el pago verificado. Cada reserva genera un ticket. Solo cuentan los partidos que empiezan desde las 9:00 p. m. del 22 de diciembre. Se sortean 5 premios, uno por giro, y cada cliente puede ganar solo uno.' : 'Participan los clientes frecuentes con reservas registradas durante el periodo activo.'}</p>
             <div className="sorteo-rule-row"><span>1</span><strong>reserva</strong><em>=</em><strong>1 ticket</strong></div>
-            <div className="sorteo-rule-row"><span>1</span><strong>giro</strong><em>=</em><strong>1 pavo de 8 kg</strong></div>
-            <div className="sorteo-rule-row sorteo-rule-row-corte"><span>22 dic · 8:00 p. m.</span><em>·</em><strong>corte de reservas</strong></div>
+            <div className="sorteo-rule-row"><span>1</span><strong>giro</strong><em>=</em><strong>1 premio</strong></div>
+            <div className="sorteo-rule-row sorteo-rule-row-corte"><span>22 dic · 9:00 p. m.</span><em>·</em><strong>inicio de tickets</strong></div>
           </article>
         </aside>
       </section>
@@ -512,12 +512,12 @@ export default function AdminSorteosVista({
       <section className="sorteo-intro" aria-labelledby="sorteo-titulo-principal">
         <div>
           <p className="sorteo-kicker"><Sparkles size={15} aria-hidden="true" /> Fidelidad que se celebra</p>
-          <h2 id="sorteo-titulo-principal">Gran Sorteo Navideño</h2>
-          <p>Un ticket por cada reserva elegible. Son 5 giros: cada uno revela a un ganador distinto que se lleva un pavo.</p>
+          <h2 id="sorteo-titulo-principal">Gran Sorteo de Marzo</h2>
+          <p>Un ticket por cada reserva elegible. Son 5 giros: cada uno revela a un ganador distinto. El premio está por decidir.</p>
         </div>
         <div className="sorteo-campaign-pill">
           <Calendar size={17} aria-hidden="true" />
-          <span><strong>Sorteo: 22 dic, 9:00 p. m.</strong> · válido para reservas hasta las 8:00 p. m.</span>
+          <span><strong>Sorteo: marzo 2027</strong> · válido para reservas desde el 22 dic, 9:00 p. m.</span>
         </div>
       </section>
 
@@ -526,8 +526,8 @@ export default function AdminSorteosVista({
           <div className="sorteo-summary-icon"><Gift size={21} aria-hidden="true" /></div>
           <div>
             <span>Premio de la campaña</span>
-            <strong>5 pavos</strong>
-            <small>1 pavo de 8 kg por ganador · 5 ganadores</small>
+            <strong>Por decidir</strong>
+            <small>Premio por anunciar · 5 ganadores</small>
           </div>
         </article>
         <article className="sorteo-summary-card">

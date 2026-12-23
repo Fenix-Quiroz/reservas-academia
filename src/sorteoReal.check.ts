@@ -5,7 +5,7 @@ import { prepararSorteoReal } from './sorteoReal.js'
 const reserva = (cambios: Partial<Reserva> = {}): Reserva => ({
   id: 'reserva-base',
   canchaId: 1,
-  fecha: '2026-11-10',
+  fecha: '2027-01-10',
   inicio: 19,
   horas: 1,
   alias: 'Cliente Demo',
@@ -71,14 +71,14 @@ const participantesConUnTicket = prepararSorteoReal([
 assert.equal(new Set(participantesConUnTicket.map((participante) => participante.tickets)).size, 1)
 assert.equal(new Set(participantesConUnTicket.map((participante) => participante.probabilidad)).size, 1)
 
-// Corte: solo partidos que terminan hasta el 22 dic a las 8:00 p. m. (hora de Lima).
-const conCorte = prepararSorteoReal([
-  reserva({ id: 'c-19-20', fecha: '2026-12-22', inicio: 19, horas: 1 }),
-  reserva({ id: 'c-1930-2030', fecha: '2026-12-22', inicio: 19.5, horas: 1 }),
+// Inicio: solo partidos que empiezan desde el 22 dic a las 9:00 p. m. (hora de Lima).
+const conInicio = prepararSorteoReal([
+  reserva({ id: 'c-20-21', fecha: '2026-12-22', inicio: 20, horas: 1 }),
   reserva({ id: 'c-2030-2130', fecha: '2026-12-22', inicio: 20.5, horas: 1 }),
+  reserva({ id: 'c-21-22', fecha: '2026-12-22', inicio: 21, horas: 1 }),
   reserva({ id: 'c-dia-siguiente', fecha: '2026-12-23', inicio: 9, horas: 1 }),
 ], null, '2026-12-23T23:59:59.999Z')
 
-assert.deepEqual(conCorte.tickets.map((ticket) => ticket.id), ['c-19-20'])
+assert.deepEqual(conInicio.tickets.map((ticket) => ticket.id), ['c-21-22', 'c-dia-siguiente'])
 
 console.log('✔ sorteoReal.check.ts OK')
