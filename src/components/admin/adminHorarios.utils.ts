@@ -3,6 +3,7 @@ import {
   convertirHorariosACeldas,
   type ConfiguracionHorariosAdmin,
 } from '../../horariosAdmin'
+import { fechaISO } from '../../reservas.js'
 
 export const NOMBRES_DIAS_ADMIN = Object.freeze([
   { valor: 1, corto: 'Lun', largo: 'Lunes' },
@@ -49,10 +50,16 @@ function seCruzan(
   return inicioA < finB && inicioB < finA
 }
 
+function yaTermino(fecha: string, finMinuto: number, ahora: Date): boolean {
+  const hoy = fechaISO(ahora)
+  return fecha < hoy || (fecha === hoy && finMinuto <= ahora.getHours() * 60 + ahora.getMinutes())
+}
+
 export function obtenerConflictosHorarios(
   configuracion: ConfiguracionHorariosAdmin,
   reservas: readonly Reserva[],
   eventos: readonly BloqueoEvento[],
+  ahora: Date = new Date(),
 ): ConflictoHorarioAdmin[] {
   const celdasBloqueadas = configuracion.horarios.flatMap((horario) => (
     convertirHorariosACeldas(configuracion.horarios, horario.canchaId)
@@ -64,6 +71,7 @@ export function obtenerConflictosHorarios(
     if (reserva.estado === 'cancelado') continue
     const inicioMinuto = reserva.inicio * 60
     const finMinuto = (reserva.inicio + reserva.horas) * 60
+    if (yaTermino(reserva.fecha, finMinuto, ahora)) continue
     const coincide = celdasBloqueadas.some((celda) => (
       celda.canchaId === reserva.canchaId
       && celda.diaSemana === diaDeFecha(reserva.fecha)
@@ -86,6 +94,7 @@ export function obtenerConflictosHorarios(
     if (evento.estado !== 'activo') continue
     const inicioMinuto = evento.inicio * 60
     const finMinuto = evento.fin * 60
+    if (yaTermino(evento.fecha, finMinuto, ahora)) continue
     const coincide = celdasBloqueadas.some((celda) => (
       celda.canchaId === evento.canchaId
       && celda.diaSemana === diaDeFecha(evento.fecha)

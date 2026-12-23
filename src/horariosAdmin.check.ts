@@ -179,4 +179,18 @@ borrarBorradorHorariosDemo(almacenamiento)
 assert.equal(leerBorradorHorariosDemo(almacenamiento), null, 'la UI podrá limpiar el borrador después de confirmar')
 assert.ok(CLAVES_HORARIOS_DEMO.borrador.length > 0, 'las claves demo deben estar versionadas')
 
+// Conflictos: una reserva que ya terminó no debe generar advertencia.
+{
+  const { obtenerConflictosHorarios } = await import('./components/admin/adminHorarios.utils')
+  const config = crearConfiguracionHorariosAdmin([{ canchaId: 1, diaSemana: 3, inicioMinuto: 20 * 60, finMinuto: 21 * 60 }])
+  const base = { canchaId: 1, inicio: 20, horas: 1, alias: 'X', celular: '911111111', estado: 'activo' as const }
+  const ahora = new Date('2026-12-23T20:30:00') // miércoles
+  const ids = obtenerConflictosHorarios(config, [
+    { ...base, id: 'pasada', fecha: '2026-12-02' },
+    { ...base, id: 'futura', fecha: '2026-12-30' },
+    { ...base, id: 'en-curso', fecha: '2026-12-23' },
+  ], [], ahora).map((c) => c.id)
+  assert.deepEqual(ids, ['en-curso', 'futura'], 'las reservas pasadas no deben aparecer como conflicto')
+}
+
 console.log('✔ horariosAdmin.check.ts OK')
